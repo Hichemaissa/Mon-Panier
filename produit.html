@@ -120,6 +120,21 @@ h1{font-size:clamp(21px,6vw,28px)}
 </style>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://kyfyzjvgodiljbqxhsfh.supabase.co" crossorigin>
+
+<style id="uniform-gallery-images-v2">
+
+/* All miniature photographs use the same square crop; hero and zoom remain contain. */
+#thumbs .thumb{aspect-ratio:1 / 1;overflow:hidden;padding:0}
+#thumbs .thumb img{
+ display:block;width:100%;height:100%;max-width:100%;max-height:100%;
+ object-fit:cover;object-position:center;padding:0;
+}
+.related-grid .related-thumb{aspect-ratio:1 / 1;height:auto;overflow:hidden}
+.related-grid .related-thumb>img{
+ position:absolute;inset:0;width:100%;height:100%;display:block;
+ object-fit:cover;object-position:center;padding:0;
+}
+</style>
 </head>
 <body>
   <div class="topline">Mon Panier Informatique · Votre matériel au meilleur prix</div>
