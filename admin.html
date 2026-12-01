@@ -27,7 +27,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <div class="grid"><div class="stat"><span>Produits actifs</span><strong id="count-products">—</strong></div><details class="stat" id="low-stock-details"><summary style="cursor:pointer"><span>Stock faible (1–3)</span><strong id="count-low">—</strong><small>Voir les produits</small></summary><div id="low-stock-list" style="margin-top:12px">Chargement…</div></details><details class="stat" id="out-stock-details"><summary style="cursor:pointer"><span>Rupture de stock</span><strong id="count-out">—</strong><small>Voir les produits</small></summary><div id="out-stock-list" style="margin-top:12px">Chargement…</div></details><div class="stat"><span>Commandes</span><strong id="count-orders">—</strong></div><div class="stat"><span>Montant annuel livré</span><strong id="count-total">—</strong></div></div>
 <div class="flex tabs"><button class="on" data-tab="products">Produits et stock</button><button data-tab="categories">Catégories</button><button data-tab="stock">Stock</button><button data-tab="orders">Commandes</button><button data-tab="settings">Paramètres</button></div>
 <div id="view-products"><div class="panel"><div class="flex between"><h2>Catalogue</h2><button class="primary" id="add">+ Nouveau produit</button><button id="seed-suggestions" type="button" title="Ajouter 2 exemples par catégorie avec prix indicatifs, en brouillon">+ 8 produits suggérés</button></div><div class="flex search-controls"><label>Rechercher<input id="product-search" type="search" placeholder="Nom, catégorie, caractéristiques"></label><label>Catégorie<select id="product-filter"><option value="all">Toutes</option><option value="laptops">PC portables</option><option value="desktops">PC de bureau</option><option value="screens">Écrans</option><option value="accessories">Accessoires</option></select></label></div><div class="scroll"><table><thead><tr><th>Nom</th><th>Catégorie</th><th>Prix</th><th>Stock</th><th>Visible</th><th>Actions</th></tr></thead><tbody id="product-list"></tbody></table></div></div>
-<div class="panel hidden" id="editor"><h2 id="editor-title">Nouveau produit</h2><form id="product-form"><input id="p-id" type="hidden"><div class="fields"><label>Nom<input id="p-name" required maxlength="120"></label><label>Catégorie<select id="p-category"><option value="laptops">PC portables</option><option value="desktops">PC de bureau</option><option value="screens">Écrans</option><option value="accessories">Accessoires</option></select></label><label>Prix (DA)<input id="p-price" required type="number" min="0" step="0.01"></label><label>Ancien prix (DA)<input id="p-old" type="number" min="0" step="0.01"></label><label>Stock<input id="p-stock" type="number" min="0" step="1" required value="0"></label><label>Badge<input id="p-badge" maxlength="60"></label><label>Caractéristiques<input id="p-specs" maxlength="500"></label><label>Adresse image HTTPS<input id="p-image" type="url"></label><label>Ou image principale<input id="p-upload" type="file" accept="image/jpeg,image/png,image/webp"></label><label>Publier<select id="p-active"><option value="true">Oui</option><option value="false">Non</option></select></label></div>
+<div class="panel hidden" id="editor"><h2 id="editor-title">Nouveau produit</h2><form id="product-form"><input id="p-id" type="hidden"><div class="fields"><label>Nom<input id="p-name" required maxlength="120"></label><label>Catégorie<select id="p-category"><option value="laptops">PC portables</option><option value="desktops">PC de bureau</option><option value="screens">Écrans</option><option value="accessories">Accessoires</option></select></label><label>Prix (DA)<input id="p-price" required type="number" min="0" step="0.01"></label><label>Ancien prix (DA)<input id="p-old" type="number" min="0" step="0.01"></label><label>Stock<input id="p-stock" type="number" min="0" step="1" required value="0"></label><label>Badge<input id="p-badge" maxlength="60"></label><label style="grid-column:1/-1">Description / caractéristiques<input id="p-specs" maxlength="500"></label><fieldset id="computer-fields" hidden style="grid-column:1/-1;border:1px solid #eed6c0;border-radius:12px;padding:12px;margin:0;min-width:0"><legend>Configuration du PC</legend><div class="fields"><label>Génération du processeur<input id="p-generation" maxlength="60" placeholder="Ex. 12e génération"></label><label>RAM<input id="p-ram" maxlength="60" placeholder="Ex. 16 Go DDR4"></label><label>Stockage<input id="p-storage" maxlength="100" placeholder="Ex. SSD 512 Go"></label></div></fieldset><label>Adresse image HTTPS<input id="p-image" type="url"></label><label>Ou image principale<input id="p-upload" type="file" accept="image/jpeg,image/png,image/webp"></label><label>Publier<select id="p-active"><option value="true">Oui</option><option value="false">Non</option></select></label></div>
 <div class="warning hidden" id="gallery-notice">Pour activer les albums de photos, exécutez <code>supabase/migration-product-gallery.sql</code> dans Supabase SQL Editor. Les autres fonctions du catalogue continuent de marcher.</div>
 <div class="fields">
 <label>Autres photos du même produit (2 à 12) <input id="p-gallery-upload" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
@@ -123,6 +123,42 @@ if(!ready.products){$("#product-list").innerHTML='<tr><td colspan="6">Catalogue 
 if(ready.orders&&!ready.items&&store.orders.length){$("#order-list").insertAdjacentHTML("afterbegin",'<tr><td colspan="5">Détails des articles indisponibles. Les commandes restent visibles.</td></tr>')}
  if(!ready.orders){$("#order-list").innerHTML='<tr><td colspan="5">Commandes indisponibles.</td></tr>';$("#count-orders").textContent="—";$("#count-total").textContent="—"}
 }
+
+function isComputerCategory(category){return ["laptops","desktops"].includes(category)}
+function readComputerSpecs(p){
+ const raw=String(p?.specs||"");
+ const result={description:raw,generation:"",ram:"",storage:""};
+ if(!isComputerCategory(p?.category))return result;
+ const parts=raw.split("•").map(v=>v.trim()).filter(Boolean),description=[];
+ const labels={"génération":"generation","ram":"ram","stockage":"storage"};
+ for(const part of parts){
+  const m=part.match(/^(Génération|RAM|Stockage)\s*:\s*(.+)$/i);
+  if(m){result[labels[m[1].toLowerCase()]]=m[2].trim();continue}
+  description.push(part);
+ }
+ result.description=description.join(" • ");
+ const generation=raw.match(/\b(\d{1,2}\s*(?:ème|eme|ᵉ|e|ère|re)?\s*génération)/i);
+ const ram=raw.match(/\b(\d+(?:[.,]\d+)?\s*(?:Go|GB)\s+(?:de\s+)?RAM\b)/i)||raw.match(/\bRAM\s+(\d+(?:[.,]\d+)?\s*(?:Go|GB)\b)/i);
+ const storage=raw.match(/\b((?:SSD|HDD|NVMe)\s+\d+(?:[.,]\d+)?\s*(?:Go|GB|To|TB)\b)/i)||raw.match(/\b(\d+(?:[.,]\d+)?\s*(?:Go|GB|To|TB)\s+(?:SSD|HDD|NVMe)\b)/i);
+ if(!result.generation&&generation)result.generation=generation[1];
+ if(!result.ram&&ram)result.ram=ram[1].replace(/\s+(?:de\s+)?RAM$/i,"");
+ if(!result.storage&&storage)result.storage=storage[1];
+ return result;
+}
+
+function syncComputerFields(){
+ const enabled=isComputerCategory($("#p-category").value);
+ $("#computer-fields").hidden=!enabled;
+ $("#computer-fields").querySelectorAll("input").forEach(el=>el.disabled=!enabled);
+}
+function buildProductSpecs(category){
+ const description=$("#p-specs").value.trim();
+ if(!isComputerCategory(category))return description;
+ const values=[["Génération","#p-generation"],["RAM","#p-ram"],["Stockage","#p-storage"]].map(([label,selector])=>[label,$(selector).value.trim().replace(/•/g,"/")]).filter(([,value])=>value);
+ return [description,...values.map(([label,value])=>label+" : "+value)].filter(Boolean).join(" • ");
+}
+$("#p-category").addEventListener("change",syncComputerFields);
+syncComputerFields();
 function edit(p){
 $("#product-form").reset();
 $("#p-id").value=p?.id||"";
@@ -133,7 +169,12 @@ $("#p-price").value=p?.price??"";
 $("#p-old").value=p?.old_price??"";
 $("#p-stock").value=p?.stock??0;
 $("#p-badge").value=p?.badge||"";
-$("#p-specs").value=p?.specs||"";
+const pc=readComputerSpecs(p);
+$("#p-specs").value=pc.description;
+$("#p-generation").value=pc.generation;
+$("#p-ram").value=pc.ram;
+$("#p-storage").value=pc.storage;
+syncComputerFields();
 $("#p-image").value=p?.image_url||"";
 $("#p-gallery-links").value=Array.isArray(p?.image_urls)?p.image_urls.join("\n"):"";
 const display=[p?.image_url,...(Array.isArray(p?.image_urls)?p.image_urls:[])].filter(x=>typeof x==="string"&&/^https:\/\//i.test(x));
@@ -199,6 +240,8 @@ $("#product-form").onsubmit=async e=>{
 e.preventDefault();
 const id=$("#p-id").value,cat=$("#p-category").value,price=Number($("#p-price").value),stock=Number($("#p-stock").value);
 if(!ready.products||!cat||!$("#p-name").value.trim()){notify("Catalogue indisponible ou nom/catégorie manquant.",true);return}
+const combinedSpecs=buildProductSpecs(cat);
+if(combinedSpecs.length>500){notify("Description et configuration : maximum 500 caractères au total.",true);return}
 const oldPrice=$("#p-old").value===""?null:Number($("#p-old").value);
 if($("#p-price").value.trim()===""||$("#p-stock").value.trim()===""||!Number.isFinite(price)||price<0||!Number.isInteger(stock)||stock<0||stock>999999||(oldPrice!==null&&(!Number.isFinite(oldPrice)||oldPrice<0))){notify("Prix ou stock invalide.",true);return}
 let url=$("#p-image").value.trim()||null;
@@ -227,7 +270,7 @@ try{
  if(album.length>11){notify("Maximum 12 photos, image principale incluse.",true);return}
  const obj={id:id||"p"+crypto.randomUUID().replaceAll("-","").slice(0,20),name:$("#p-name").value.trim(),category:cat,price,
  old_price:oldPrice,
- stock,badge:$("#p-badge").value.trim(),specs:$("#p-specs").value.trim(),
+ stock,badge:$("#p-badge").value.trim(),specs:combinedSpecs,
  image_url:url,is_active:$("#p-active").value==="true",
  art:cat==="laptops"?"laptop":cat==="desktops"?"desktop":cat==="screens"?"aio":cat==="printers"?"printer":"keyboard",
  color:"#f58227",glow:"#ffe0b9",updated_at:new Date().toISOString()};
@@ -253,6 +296,7 @@ function renderCategoryManagement(){
  $("#p-category").innerHTML=options.filter(c=>c.is_active!==false||store.products.some(p=>p.category===c.slug)).map(c=>'<option value="'+safe(c.slug)+'">'+safe(c.name)+'</option>').join("");
  $("#product-filter").innerHTML='<option value="all">Toutes</option>'+options.map(c=>'<option value="'+safe(c.slug)+'">'+safe(c.name)+'</option>').join("");
  if([...$("#p-category").options].some(x=>x.value===current))$("#p-category").value=current;
+ syncComputerFields();
  if([...$("#product-filter").options].some(x=>x.value===filter))$("#product-filter").value=filter;
  $("#category-form").querySelectorAll("input,select,button").forEach(el=>el.disabled=!categoryReady);
  $("#category-list").innerHTML=cats.map(c=>'<tr><td>'+safe(c.name)+'</td><td>'+safe(c.slug)+'</td><td>'+(c.id?(c.is_active?"Oui":"Non"):"Non synchronisée")+'</td><td>'+(categoryReady&&c.id?'<button data-category-edit="'+safe(c.id)+'">Modifier</button> <button data-category-toggle="'+safe(c.id)+'">'+(c.is_active?"Masquer":"Afficher")+'</button>':'Lecture seule')+'</td></tr>').join("")||'<tr><td colspan="4">Aucune catégorie</td></tr>';
