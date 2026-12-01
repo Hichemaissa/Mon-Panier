@@ -58,6 +58,35 @@ function art(p){
  }
  return prefix+main+"</svg>";
 }
+
+function isComputerCategory(category){return ["laptops","desktops"].includes(category)}
+function readComputerSpecs(p){
+ const raw=String(p?.specs||"");
+ const result={description:raw,generation:"",ram:"",storage:""};
+ if(!isComputerCategory(p?.category))return result;
+ const parts=raw.split("•").map(v=>v.trim()).filter(Boolean),description=[];
+ const labels={"génération":"generation","ram":"ram","stockage":"storage"};
+ for(const part of parts){
+  const m=part.match(/^(Génération|RAM|Stockage)\s*:\s*(.+)$/i);
+  if(m){result[labels[m[1].toLowerCase()]]=m[2].trim();continue}
+  description.push(part);
+ }
+ result.description=description.join(" • ");
+ const generation=raw.match(/\b(\d{1,2}\s*(?:ème|eme|ᵉ|e|ère|re)?\s*génération)/i);
+ const ram=raw.match(/\b(\d+(?:[.,]\d+)?\s*(?:Go|GB)\s+(?:de\s+)?RAM\b)/i)||raw.match(/\bRAM\s+(\d+(?:[.,]\d+)?\s*(?:Go|GB)\b)/i);
+ const storage=raw.match(/\b((?:SSD|HDD|NVMe)\s+\d+(?:[.,]\d+)?\s*(?:Go|GB|To|TB)\b)/i)||raw.match(/\b(\d+(?:[.,]\d+)?\s*(?:Go|GB|To|TB)\s+(?:SSD|HDD|NVMe)\b)/i);
+ if(!result.generation&&generation)result.generation=generation[1];
+ if(!result.ram&&ram)result.ram=ram[1].replace(/\s+(?:de\s+)?RAM$/i,"");
+ if(!result.storage&&storage)result.storage=storage[1];
+ return result;
+}
+
+function computerSpecsHTML(p){
+ if(!isComputerCategory(p.category))return "";
+ const s=readComputerSpecs(p);
+ return '<dl class="computer-specs" style="display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin:10px 0 0;padding:10px;background:#fff7ef;border:1px solid #f0e1d4;border-radius:10px;font-size:12px;line-height:1.4">'+
+ [["Génération",s.generation],["RAM",s.ram],["Stockage",s.storage]].map(([label,value])=>'<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;min-width:0"><dt style="color:#78665a;flex-shrink:0">'+label+'</dt><dd style="margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere;min-width:0">'+safe(value||"Non renseigné")+'</dd></div>').join("")+'</dl>';
+}
 function renderProducts(){
  const q=state.query.trim().toLowerCase();
  let arr=allProducts().filter(p=>(state.cat==="all"||p.category===state.cat)&&(!state.favoritesOnly||state.favorites.has(p.id))&&(p.name+" "+p.specs+" "+(categoryNames[p.category]||p.category)).toLowerCase().includes(q));
@@ -70,7 +99,7 @@ function renderProducts(){
  $$(".filter,.side-filter").forEach(b=>b.classList.toggle("active",b.dataset.category===state.cat));
  $("#productsGrid").innerHTML=arr.length?arr.map(p=>`<article class="product" data-mp-product="${safe(p.id)}" tabindex="0" role="link" aria-label="Voir le produit ${safe(p.name)}">
  <div class="product-art" data-action="detail" data-id="${p.id}" style="--glow:${p.glow||"#ffe3c2"}"><span class="tag ${p.oldPrice?"sale":""}">${safe(p.badge||"Nouveau")}</span><button class="heart ${state.favorites.has(p.id)?"active":""}" data-action="like" data-id="${p.id}" aria-label="Ajouter aux favoris">${state.favorites.has(p.id)?"♥":"♡"}</button>${art(p)}</div>
- <div class="product-content"><div class="product-category">${safe(categoryNames[p.category]||"Produits")}</div><h3 class="product-name">${safe(p.name)}</h3><div class="product-specs">${safe(p.specs)}</div>
+ <div class="product-content"><div class="product-category">${safe(categoryNames[p.category]||"Produits")}</div><h3 class="product-name">${safe(p.name)}</h3><div class="product-specs">${safe(readComputerSpecs(p).description)}</div>${computerSpecsHTML(p)}
  <div class="price-wrap"><span class="price">${priceHTML(p)}</span>${p.oldPrice?`<span class="old-price">${fmt(p.oldPrice)}</span>`:""}</div>
  <div class="product-actions"><button class="add-btn" data-action="requestWhatsApp" data-id="${p.id}">Demander sur WhatsApp</button><button class="view-btn" data-action="detail" data-id="${p.id}" aria-label="Détails du produit">↗</button></div></div></article>`).join(""):`<div class="empty"><h3>Aucun produit trouvé 🔍</h3><p>Essayez une autre recherche ou catégorie.</p><button class="btn btn-light" data-action="reset">Tous les produits</button></div>`;
  updateBadges();
