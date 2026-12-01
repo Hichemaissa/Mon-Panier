@@ -10,6 +10,9 @@ if(!cfg.url||!cfg.anonKey||!window.supabase){
  return;
 }
 const db=window.supabase.createClient(cfg.url,cfg.anonKey);
+window.MonPanierStorefrontDb=db;
+// One in-flight public settings request shared by catalogue and footer.
+window.MonPanierShopSettings=Promise.resolve(db.from("shop_settings").select("phone,whatsapp,facebook_url,instagram_url,tiktok_url,show_facebook,show_instagram,show_tiktok,show_whatsapp,footer_address,footer_hours,footer_text,header_logo_url,footer_logo_url,header_logo_width,footer_logo_width").eq("id",1).maybeSingle());
 const shopOriginalPhone=state.phone;
 function showDisplayFallback(){STARTER_PRODUCTS.splice(0,STARTER_PRODUCTS.length);state.custom=[];renderProducts();renderCart();}
 
@@ -44,7 +47,7 @@ async function refreshCatalog(){
   const categoriesPromise=loadDynamicCategories().catch(error=>console.warn("Catégories non activées",error));
   const [prod,settings]=await Promise.all([
    db.from("products").select("id,category,name,specs,price,old_price,badge,art,color,glow,image_url,image_urls,stock,is_active").eq("is_active",true).order("created_at",{ascending:false}),
-   db.from("shop_settings").select("whatsapp").eq("id",1).maybeSingle()
+   window.MonPanierShopSettings.then(result=>result.error?db.from("shop_settings").select("whatsapp").eq("id",1).maybeSingle():result)
   ]);
   if(prod.error)throw prod.error;
   if(settings.error)throw settings.error;
