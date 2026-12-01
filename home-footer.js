@@ -1,8 +1,8 @@
 (async function(){
  const cfg=window.MONPANIER_SUPABASE;
  if(!cfg||!window.supabase)return;
- const db=window.supabase.createClient(cfg.url,cfg.anonKey);
- const {data:s,error}=await db.from("shop_settings").select("phone,whatsapp,facebook_url,instagram_url,tiktok_url,show_facebook,show_instagram,show_tiktok,show_whatsapp,footer_address,footer_hours,footer_text,header_logo_url,footer_logo_url,header_logo_width,footer_logo_width").eq("id",1).maybeSingle();
+ const db=window.MonPanierStorefrontDb||window.supabase.createClient(cfg.url,cfg.anonKey);
+ const {data:s,error}=await (window.MonPanierShopSettings||db.from("shop_settings").select("phone,whatsapp,facebook_url,instagram_url,tiktok_url,show_facebook,show_instagram,show_tiktok,show_whatsapp,footer_address,footer_hours,footer_text,header_logo_url,footer_logo_url,header_logo_width,footer_logo_width").eq("id",1).maybeSingle());
  if(error||!s){console.warn("Footer settings unavailable",error);return;}
  const q=x=>document.querySelector(x);
  const https=v=>{try{const u=new URL(v);return u.protocol==="https:"?u.href:null}catch{return null}};
