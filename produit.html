@@ -86,6 +86,38 @@ h1{font-size:clamp(21px,6vw,28px)}
 }
 @media(max-width:350px){.header-links{flex:1 1 100%;justify-content:flex-start}.related-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
+
+<style id="uniform-gallery-images-v1">
+
+/* Consistent square thumbnail tiles with centered, undistorted photographs. */
+#thumbs{
+ --thumb-size:clamp(58px,9vw,80px);
+ display:flex;flex-flow:row nowrap;align-items:center;justify-content:flex-start;
+ gap:8px;min-width:0;max-width:100%;min-height:0;
+ overflow-x:auto;overflow-y:hidden;padding:8px 3px 10px;
+ scroll-snap-type:x proximity;overscroll-behavior-inline:contain;
+}
+#thumbs:empty{display:none}
+#thumbs .thumb{
+ position:relative;display:block;flex:0 0 var(--thumb-size);
+ width:var(--thumb-size);height:var(--thumb-size);aspect-ratio:1;
+ min-width:0;min-height:0;padding:6px;background:#fff;overflow:hidden;scroll-snap-align:start;
+}
+#thumbs .thumb img{
+ display:block;width:100%;height:100%;min-width:0;min-height:0;
+ max-width:100%;max-height:100%;object-fit:contain;object-position:center;
+}
+#thumbs .thumb.active{border-color:var(--orange);box-shadow:0 0 0 2px #ffe6cf}
+.related-grid .related-thumb{
+ position:relative;display:block;width:100%;height:auto;min-height:0;
+ aspect-ratio:4/3;background:#fff;border:1px solid var(--line);overflow:hidden;
+}
+.related-grid .related-thumb>img,.related-grid .related-thumb>svg{
+ position:absolute;inset:0;display:block;width:100%;height:100%;
+ object-fit:contain;object-position:center;padding:8px;
+}
+.related-grid .related-thumb>.placeholder{display:grid;width:100%;height:100%;place-items:center;position:absolute;inset:0}
+</style>
 </head>
 <body>
   <div class="topline">Mon Panier Informatique · Votre matériel au meilleur prix</div>
