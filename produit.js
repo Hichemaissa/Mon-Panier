@@ -110,8 +110,8 @@ function readComputerSpecs(p){
 function computerSpecsHTML(p){
  if(!isComputerCategory(p.category))return "";
  const s=readComputerSpecs(p);
- return '<dl class="computer-specs" style="display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin:10px 0 0;padding:10px;background:#fff7ef;border:1px solid #f0e1d4;border-radius:10px;font-size:12px;line-height:1.4">'+
- [["Génération",s.generation],["RAM",s.ram],["Stockage",s.storage]].map(([label,value])=>'<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;min-width:0"><dt style="color:#78665a;flex-shrink:0">'+label+'</dt><dd style="margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere;min-width:0">'+safe(value||"Non renseigné")+'</dd></div>').join("")+'</dl>';
+ return '<dl class="computer-specs" style="display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:10px 0 0;padding:0;font-size:12px;line-height:1.4">'+
+ [["Génération",s.generation],["RAM",s.ram],["Stockage",s.storage]].map(([label,value])=>'<div style="display:grid;grid-template-columns:minmax(0,0.85fr) minmax(0,1.15fr);align-items:center;gap:8px;min-width:0;padding:9px 10px;background:#fff7ef;border:1px solid #f0e1d4;border-radius:12px"><dt style="color:#78665a;overflow-wrap:anywhere">'+label+'</dt><dd style="margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere;min-width:0">'+safe(value||"Non renseigné")+'</dd></div>').join("")+'</dl>';
 }
 function productHTML(p){
  current=p;photos=galleryOf(p);active=0;
