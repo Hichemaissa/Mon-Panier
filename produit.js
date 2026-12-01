@@ -48,7 +48,7 @@ function renderPhoto(){
    return;
  }
  const url=photos[active];
- hero.innerHTML='<img src="'+safe(url)+'" alt="'+safe(current.name)+' — photo '+(active+1)+'" loading="eager" decoding="async">';
+ hero.innerHTML='<img src="'+safe(url)+'" alt="'+safe(current.name)+' — photo '+(active+1)+'" loading="eager" fetchpriority="high" decoding="async">';
  hero.querySelector("img")?.addEventListener("error",()=>{photos.splice(active,1);active=Math.min(active,Math.max(0,photos.length-1));renderPhoto()},{once:true});
  if(!zoom.hidden){$id("zoom-image").src=url;$id("zoom-image").alt=current.name+" — photo "+(active+1)}
  thumbs.innerHTML=photos.map((u,i)=>'<button type="button" class="thumb'+(i===active?" active":"")+'" data-photo="'+i+'" aria-label="Voir la photo '+(i+1)+'"><img loading="lazy" decoding="async" src="'+safe(u)+'" alt=""></button>').join("");
@@ -145,13 +145,10 @@ async function fetchRelated(p){
 }
 async function load(){
  if(!id||id.length>140){$id("loading").hidden=true;$id("error").hidden=false;return}
- if(db){
-  try{
-   const {data}=await db.from("shop_settings").select("whatsapp").eq("id",1).maybeSingle();
-   if(data&&/^\d{9,15}$/.test(String(data.whatsapp||"")))phone=String(data.whatsapp);
-  }catch(e){console.warn(e)}
- }
- const p=await fetchProduct(id);
+ const settingsPromise=db?Promise.resolve(db.from("shop_settings").select("whatsapp").eq("id",1).maybeSingle()).catch(e=>{console.warn(e);return null}):Promise.resolve(null);
+ const [p,settings]=await Promise.all([fetchProduct(id),settingsPromise]);
+ const data=settings?.data;
+ if(data&&/^\d{9,15}$/.test(String(data.whatsapp||"")))phone=String(data.whatsapp);
  if(!p){$id("loading").hidden=true;$id("error").hidden=false;return}
  productHTML(p);
  await fetchRelated(p);
