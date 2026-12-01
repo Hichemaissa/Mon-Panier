@@ -479,6 +479,25 @@ main #promoSlider .live-count{bottom:4px;right:16px}
  max-width:100%;max-height:100%;object-fit:contain;object-position:center;
 }
 </style>
+
+<style id="uniform-catalog-images-v2">
+
+/* Square, edge-to-edge catalogue previews; original detail photos are untouched. */
+.shop-main .products-grid .product-art{
+ display:block;width:100%;height:auto;aspect-ratio:1 / 1!important;
+ min-height:0!important;max-height:none!important;overflow:hidden;position:relative;
+ background:#fff;flex:0 0 auto;
+}
+.shop-main .products-grid .product-art>img{
+ position:absolute;inset:0;display:block;width:100%!important;height:100%!important;
+ min-width:0!important;min-height:0!important;max-width:100%!important;max-height:100%!important;
+ object-fit:cover!important;object-position:center!important;padding:0!important;
+}
+#detailBody .printer-gallery>button{aspect-ratio:1 / 1;overflow:hidden;padding:0!important}
+#detailBody .printer-gallery>button>img{
+ width:100%!important;height:100%!important;display:block;object-fit:cover!important;object-position:center!important;padding:0!important;
+}
+</style>
 </head>
 <body>
 <div class="announcement">CATALOGUE DÉMONSTRATION · PRODUITS ET PRIX INDICATIFS</div>
