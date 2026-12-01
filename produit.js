@@ -84,6 +84,35 @@ document.addEventListener("keydown",e=>{
  if(e.key==="ArrowRight"&&photos.length>1&&zoom.hidden===false)choosePhoto(active+1);
  if(e.key==="ArrowLeft"&&photos.length>1&&zoom.hidden===false)choosePhoto(active-1);
 });
+
+function isComputerCategory(category){return ["laptops","desktops"].includes(category)}
+function readComputerSpecs(p){
+ const raw=String(p?.specs||"");
+ const result={description:raw,generation:"",ram:"",storage:""};
+ if(!isComputerCategory(p?.category))return result;
+ const parts=raw.split("•").map(v=>v.trim()).filter(Boolean),description=[];
+ const labels={"génération":"generation","ram":"ram","stockage":"storage"};
+ for(const part of parts){
+  const m=part.match(/^(Génération|RAM|Stockage)\s*:\s*(.+)$/i);
+  if(m){result[labels[m[1].toLowerCase()]]=m[2].trim();continue}
+  description.push(part);
+ }
+ result.description=description.join(" • ");
+ const generation=raw.match(/\b(\d{1,2}\s*(?:ème|eme|ᵉ|e|ère|re)?\s*génération)/i);
+ const ram=raw.match(/\b(\d+(?:[.,]\d+)?\s*(?:Go|GB)\s+(?:de\s+)?RAM\b)/i)||raw.match(/\bRAM\s+(\d+(?:[.,]\d+)?\s*(?:Go|GB)\b)/i);
+ const storage=raw.match(/\b((?:SSD|HDD|NVMe)\s+\d+(?:[.,]\d+)?\s*(?:Go|GB|To|TB)\b)/i)||raw.match(/\b(\d+(?:[.,]\d+)?\s*(?:Go|GB|To|TB)\s+(?:SSD|HDD|NVMe)\b)/i);
+ if(!result.generation&&generation)result.generation=generation[1];
+ if(!result.ram&&ram)result.ram=ram[1].replace(/\s+(?:de\s+)?RAM$/i,"");
+ if(!result.storage&&storage)result.storage=storage[1];
+ return result;
+}
+
+function computerSpecsHTML(p){
+ if(!isComputerCategory(p.category))return "";
+ const s=readComputerSpecs(p);
+ return '<dl class="computer-specs" style="display:grid;grid-template-columns:minmax(0,1fr);gap:5px;margin:10px 0 0;padding:10px;background:#fff7ef;border:1px solid #f0e1d4;border-radius:10px;font-size:12px;line-height:1.4">'+
+ [["Génération",s.generation],["RAM",s.ram],["Stockage",s.storage]].map(([label,value])=>'<div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;min-width:0"><dt style="color:#78665a;flex-shrink:0">'+label+'</dt><dd style="margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere;min-width:0">'+safe(value||"Non renseigné")+'</dd></div>').join("")+'</dl>';
+}
 function productHTML(p){
  current=p;photos=galleryOf(p);active=0;
  $id("loading").hidden=true;
@@ -103,8 +132,15 @@ function productHTML(p){
  const available=p.stock==null?null:Number(p.stock);
  if(available===0){$id("product-notice").textContent="Rupture de stock — contactez le magasin pour une prochaine disponibilité."}
  else if(available>0&&!p.inquiryOnly){$id("product-notice").textContent="Produit en catalogue · Stock indiqué : "+available+" unité(s). Disponibilité à confirmer avant la commande."}
- const specList=String(p.specs||"").split("•").map(s=>s.trim()).filter(Boolean);
+ const specList=readComputerSpecs(p).description.split("•").map(s=>s.trim()).filter(Boolean);
  $id("product-specs").innerHTML=specList.length?specList.map(v=>"<li>"+safe(v)+"</li>").join(""):"<li>Caractéristiques sur demande</li>";
+ $id("computer-specs-detail")?.remove();
+ if(isComputerCategory(p.category)){
+  const section=document.createElement("section");section.id="computer-specs-detail";
+  section.style.marginTop="18px";
+  section.innerHTML='<h2 style="font-size:18px;margin:0 0 8px">Configuration du PC</h2>'+computerSpecsHTML(p);
+  $id("product-specs").insertAdjacentElement("afterend",section);
+ }
  const wa="Bonjour, je souhaite des informations sur "+p.name+(p.price!=null?" — prix affiché : "+money(p.price):"")+". Est-il disponible ?";
  $id("whatsapp").href="https://wa.me/"+phone+"?text="+encodeURIComponent(wa);
  const add=$id("add-cart");
