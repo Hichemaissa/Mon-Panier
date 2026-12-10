@@ -16,7 +16,7 @@ window.MonPanierShopSettings=Promise.resolve(db.from("shop_settings").select("ph
 const shopOriginalPhone=state.phone;
 function showDisplayFallback(){STARTER_PRODUCTS.splice(0,STARTER_PRODUCTS.length);state.custom=[];renderProducts();renderCart();}
 
-// Keep database categories compatible with the four storefront filters.
+// Category slugs remain open-ended: every active category created in admin is shown.
 function normalizeCategory(value){
  const v=String(value||"").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
  if(["laptops","laptop","pc-portables","pc_portables","pc portable","ordinateurs portables","portable","portables"].includes(v))return "laptops";
@@ -25,21 +25,30 @@ function normalizeCategory(value){
  if(["accessories","accessory","accessoires","accessoire","peripheriques"].includes(v))return "accessories";
  return v;
 }
-async function loadDynamicCategories(){
- const {data,error}=await db.from("categories").select("name,slug").eq("is_active",true).order("sort_order").order("name");
- if(error){console.warn("Catégories non activées",error.message);return}
- if(!data?.length)return;
- const allowed=["laptops","desktops","screens","printers","accessories"];
- const fixedNames={laptops:"PC portables",desktops:"PC de bureau",screens:"Écrans",printers:"Imprimantes",accessories:"Accessoires"};
- data.splice(0,data.length,...allowed.map(slug=>({slug,name:fixedNames[slug]})));
- data.forEach(c=>categoryNames[c.slug]=c.name);
+function categoryIcon(slug){
+ return ({laptops:"💻",desktops:"🖥️",screens:"🖥️",printers:"🖨️",accessories:"🎧",resellers:"🏬"})[slug]||"📦";
+}
+function renderCategoryLinks(categories){
+ const all=[{slug:"all",name:"Tous les produits"},...categories];
  const filters=document.querySelector(".filters");
- if(filters){filters.replaceChildren();for(const c of [{slug:"all",name:"Tous les produits"},...data]){
- const b=document.createElement("button");b.className="filter"+(state.cat===c.slug?" active":"");b.dataset.category=c.slug;b.textContent=c.name;filters.appendChild(b)}}
+ if(filters){filters.replaceChildren();for(const c of all){const button=document.createElement("button");button.className="filter"+(state.cat===c.slug?" active":"");button.dataset.category=c.slug;button.textContent=c.slug==="all"?c.name:categoryIcon(c.slug)+" "+c.name;filters.appendChild(button)}}
+ const side=document.querySelector("#sideCategories");
+ if(side){side.replaceChildren();for(const c of all){const button=document.createElement("button");button.className="side-filter"+(state.cat===c.slug?" active":"");button.dataset.category=c.slug;const icon=document.createElement("span");icon.className="side-icon";icon.textContent=c.slug==="all"?"🛍️":categoryIcon(c.slug);button.append(icon,document.createTextNode(c.name));side.appendChild(button)}}
  const nav=document.querySelector(".nav");
- if(nav){nav.querySelectorAll("[data-category]").forEach(x=>x.remove());for(const c of data){
- const b=document.createElement("button");b.dataset.category=c.slug;b.textContent=c.name;nav.appendChild(b)}}
- if(state.cat!=="all"&&!data.some(c=>c.slug===state.cat))state.cat="all";
+ if(nav){nav.querySelectorAll("[data-category]").forEach(button=>{if(button.textContent.trim()!=="Accueil")button.remove()});for(const c of categories){const button=document.createElement("button");button.dataset.category=c.slug;button.textContent=c.name;nav.appendChild(button)}}
+ const cards=document.querySelector(".front-category-grid");
+ if(cards){cards.replaceChildren();for(const c of categories){const link=document.createElement("a");link.className="front-category-card";link.href="?categorie="+encodeURIComponent(c.slug)+"#products";link.dataset.categoryLink=c.slug;
+ if(c.image_url&&/^https:\/\//i.test(c.image_url)){const img=document.createElement("img");img.src=c.image_url;img.alt=c.name;img.loading="lazy";img.decoding="async";link.appendChild(img)}
+ else{const visual=document.createElement("span");visual.textContent=categoryIcon(c.slug);visual.style.cssText="display:grid;place-items:center;width:100%;aspect-ratio:1.45;background:#fff0df;border-radius:13px;font-size:52px";link.appendChild(visual)}
+ const label=document.createElement("span");label.textContent=c.name;link.append(label);const arrow=document.createElement("span");arrow.className="front-category-arrow";arrow.setAttribute("aria-hidden","true");arrow.textContent="›";link.append(arrow);cards.appendChild(link)}}
+}
+async function loadDynamicCategories(){
+ const {data,error}=await db.from("categories").select("name,slug,image_url").eq("is_active",true).order("sort_order").order("name");
+ if(error){console.warn("Catégories non activées",error.message);return}
+ const categories=(data||[]).filter(c=>c.slug&&c.name);
+ categories.forEach(c=>{categoryNames[c.slug]=c.name});
+ renderCategoryLinks(categories);
+ if(state.cat!=="all"&&!categories.some(c=>c.slug===state.cat))state.cat="all";
 }
 function alertError(message){toast(message||"Une erreur est survenue.")}
 async function refreshCatalog(){
