@@ -192,8 +192,12 @@ async function load(){
 $id("add-cart").addEventListener("click",()=>{
  if(!current||current.inquiryOnly||current.price==null||current.stock===0)return;
  try{
-  const cart=JSON.parse(localStorage.getItem("monpanier-cart")||"{}");
-  cart[current.id]=Math.min(99,(Number(cart[current.id])||0)+1);
+  let cart;try{cart=JSON.parse(localStorage.getItem("monpanier-cart")||"{}")}catch{cart={}}
+  if(!cart||typeof cart!=="object"||Array.isArray(cart))cart={};
+  const qty=Math.max(0,Math.floor(Number(cart[current.id])||0));
+  const limit=current.stock==null?99:Math.min(99,Number(current.stock));
+  if(qty>=limit){alert("Stock disponible atteint.");return}
+  cart[current.id]=qty+1;
   localStorage.setItem("monpanier-cart",JSON.stringify(cart));
   location.href="./index.html?panier=1";
  }catch(e){alert("Impossible d'ajouter au panier sur cet appareil.")}
