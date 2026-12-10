@@ -7,7 +7,7 @@
  const q=x=>document.querySelector(x);
  const https=v=>{try{const u=new URL(v);return u.protocol==="https:"?u.href:null}catch{return null}};
  const phone=q(".footer-phone a"), number=s.phone||s.whatsapp;
- if(phone&&number){phone.href="tel:"+number.replace(/[^+0-9]/g,"");phone.querySelector("span").textContent=number;phone.setAttribute("aria-label","Appeler "+number);}
+ if(phone&&number){phone.href="tel:"+number.replace(/[^+0-9]/g,"");const span=phone.querySelector("span");if(span)span.textContent=number;phone.setAttribute("aria-label","Appeler "+number);}
  const wa=q(".footer-social-wa");if(wa){if(s.whatsapp)wa.href="https://wa.me/"+s.whatsapp.replace(/\D/g,"");if(s.show_whatsapp===false)wa.style.display="none";}
  const social=q(".footer-social");
  for(const [key,cls,label] of [["facebook","fb","Facebook"],["instagram","ig","Instagram"],["tiktok","tt","TikTok"]]){
