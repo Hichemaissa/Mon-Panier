@@ -17,7 +17,7 @@ const $$=(sel,root=document)=>Array.from(root.querySelectorAll(sel));
 function read(key,fallback){try{const v=JSON.parse(localStorage.getItem(key));return v??fallback}catch{return fallback}}
 function write(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
 const requestedCategory=new URLSearchParams(location.search).get("categorie");
-const initialCategory=["laptops","desktops","screens","accessories","printers","resellers"].includes(requestedCategory)?requestedCategory:"all";
+const initialCategory=requestedCategory&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(requestedCategory)?requestedCategory:"all";
 const state={cat:initialCategory,sort:"default",query:"",favoritesOnly:false,cart:read("monpanier-cart",{}),favorites:new Set(read("monpanier-likes",[])),phone:read("monpanier-phone","213560283892"),custom:read("monpanier-custom",[])};
 const categoryNames={laptops:"PC portables",desktops:"PC de bureau",screens:"Écrans",accessories:"Accessoires",printers:"Imprimantes",resellers:"Espace Revendeur"};
 // Fixed sample catalog remains available if the live API returns partial results.
