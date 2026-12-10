@@ -121,7 +121,7 @@ function setCategory(cat){
  const url=new URL(location.href);if(cat==="all")url.searchParams.delete("categorie");else url.searchParams.set("categorie",cat);url.hash="products";history.replaceState(null,"",url);
  $("#products").scrollIntoView({behavior:"smooth",block:"start"});
 }
-function add(id){if(!getProduct(id))return;state.cart[id]=(state.cart[id]||0)+1;write("monpanier-cart",state.cart);updateBadges();renderCart();toast("✓ Produit ajouté au panier")}
+function add(id){const p=getProduct(id);if(!p)return;const qty=Number(state.cart[id])||0;if(p.stock!=null&&qty>=Number(p.stock)){toast("Stock disponible atteint.");return}state.cart[id]=qty+1;write("monpanier-cart",state.cart);updateBadges();renderCart();toast("✓ Produit ajouté au panier")}
 function like(id){if(state.favorites.has(id))state.favorites.delete(id);else state.favorites.add(id);write("monpanier-likes",[...state.favorites]);renderProducts();toast(state.favorites.has(id)?"Produit ajouté aux favoris ♥":"Produit retiré des favoris")}
 function renderCart(){
  const items=Object.entries(state.cart).map(([id,qty])=>({p:getProduct(id),qty,id})).filter(i=>i.p&&i.qty>0);
@@ -167,7 +167,7 @@ document.addEventListener("click",e=>{const thumb=e.target.closest("[data-printe
  if(a==="cart")openDrawer();if(a==="close")closeAll();if(a==="settings"){$("#shopPhone").value=state.phone;openDialog("settingsDialog")}
  if(a==="add")add(id);if(a==="requestWhatsApp")requestProductWhatsApp(id);if(a==="like")like(id);if(a==="detail")detail(id);
  if(a==="favorites"){state.favoritesOnly=!state.favoritesOnly;state.cat="all";renderProducts();$("#products").scrollIntoView({behavior:"smooth"});toast(state.favoritesOnly?"Afficher les favoris":"Tous les produits")}
- if(a==="qty"){state.cart[id]=Math.max(0,(state.cart[id]||0)+Number(btn.dataset.delta));if(!state.cart[id])delete state.cart[id];write("monpanier-cart",state.cart);renderCart()}
+ if(a==="qty"){const p=getProduct(id);if(!p)return;const next=Math.max(0,(Number(state.cart[id])||0)+Number(btn.dataset.delta));if(p.stock!=null&&next>Number(p.stock)){toast("Stock disponible atteint.");return}state.cart[id]=next;if(!state.cart[id])delete state.cart[id];write("monpanier-cart",state.cart);renderCart()}
  if(a==="remove"){delete state.cart[id];write("monpanier-cart",state.cart);renderCart()}
  if(a==="checkout")checkout();if(a==="copyOrder")copyOrder();if(a==="contact")contact();
  if(a==="reset"){state.query="";state.cat="all";state.favoritesOnly=false;$("#searchDesktop").value="";$("#searchMobile").value="";renderProducts()}
