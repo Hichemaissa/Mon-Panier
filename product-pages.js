@@ -24,7 +24,7 @@ document.addEventListener("keydown",e=>{
 const params=new URL(location.href).searchParams;
 const id=params.get("produit");
 if(id){
- location.replace(target(id));
+ if(location.href!==target(id))location.replace(target(id));
 }else if(params.has("panier")){
  window.addEventListener("load",()=>{
   if(typeof openDrawer==="function")openDrawer();
