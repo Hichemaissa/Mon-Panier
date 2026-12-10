@@ -59,7 +59,7 @@ async function refreshCatalog(){
    window.MonPanierShopSettings.then(result=>result.error?db.from("shop_settings").select("whatsapp").eq("id",1).maybeSingle():result)
   ]);
   if(prod.error)throw prod.error;
-  if(settings.error)throw settings.error;
+  if(settings.error)console.warn("Shop settings unavailable",settings.error);
   // Remove all demonstration products in database mode.
   STARTER_PRODUCTS.splice(0,STARTER_PRODUCTS.length);
   state.custom=(prod.data||[]).map(p=>({
@@ -118,7 +118,7 @@ async function refreshCatalog(){
   const btns=document.querySelectorAll('[data-action="settings"]');btns.forEach(b=>b.style.display="none");
   document.dispatchEvent(new Event("monpanier:catalog-ready"));
   toast("Catalogue synchronisé ✓");
- }catch(error){console.error("Supabase catalog:",error);showDisplayFallback();toast("Catalogue de démonstration affiché · disponibilité à confirmer.");}
+ }catch(error){console.error("Supabase catalog:",error);showDisplayFallback();toast("Catalogue indisponible · veuillez réessayer plus tard.");}
 }
 const curtain=document.createElement("div");
 curtain.id="orderModal";curtain.hidden=true;
@@ -146,7 +146,7 @@ document.getElementById("dbOrderForm").addEventListener("submit",async event=>{
  event.preventDefault();
  const items=Object.entries(state.cart).filter(([id,qty])=>getProduct(id)&&qty>0).map(([id,qty])=>({id,qty}));
  if(!items.length){close();alertError("Votre panier est vide.");return}
- const button=document.getElementById("dbSubmit");button.disabled=true;button.textContent="Enregistrement…";
+ const button=document.getElementById("dbSubmit");if(button.disabled)return;button.disabled=true;button.textContent="Enregistrement…";
  try{
   const {data,error}=await db.rpc("place_order",{
    p_customer_name:document.getElementById("dbName").value.trim(),
