@@ -251,14 +251,7 @@ const extras=$("#p-gallery-links").value.split(/\r?\n/).map(x=>x.trim()).filter(
 if(extras.some(x=>!/^https:\/\//i.test(x))){notify("Utilisez uniquement des liens HTTPS pour les photos.",true);return}
 if(!gallerySupported&&(extras.length||uploaded.length)){notify("Activez d'abord l'album photo via supabase/migration-product-gallery.sql.",true);return}
 if(extras.length+uploaded.length>11){notify("Maximum 12 photos au total, image principale incluse.",true);return}
-async function uploadImage(file){
- if(file.size>5*1024*1024||!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("Chaque image doit être JPG, PNG ou WEBP et peser au maximum 5 Mo.");
- const extension={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[file.type];
- const path="catalogue/"+crypto.randomUUID()+"."+extension;
- const {error}=await db.storage.from("product-images").upload(path,file,{contentType:file.type});
- if(error)throw error;
- return db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
-}
+
 const submit=$("#product-form button[type=submit]");if(submit.disabled)return;submit.disabled=true;
 try{
  if(upload)url=await uploadImage(upload);
@@ -356,6 +349,7 @@ $("#category-list").onchange=async e=>{
  finally{categoryReordering=false;await loadCategories();renderCategoryManagement();}
 };
 $("#category-list").onclick=async e=>{
+ if(categoryReordering||!categoryReady)return;
  const ed=e.target.closest("[data-category-edit]"),tg=e.target.closest("[data-category-toggle]");
  if(ed){const c=store.categories.find(c=>c.id===ed.dataset.categoryEdit);if(!c)return;
  $("#category-id").value=c.id;$("#category-name").value=c.name;$("#category-slug").value=c.slug;$("#category-slug").readOnly=true;
@@ -364,13 +358,21 @@ $("#category-list").onclick=async e=>{
  const {data,error}=await db.from("categories").update({is_active:!c.is_active}).eq("id",c.id).select("id").maybeSingle();
  if(error||!data)notify(error?.message||"Catégorie non modifiée.",true);else{notify("Catégorie mise à jour.");await loadCategories();render()}}
 };
+async function uploadImage(file){
+ if(file.size>5*1024*1024||!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("Chaque image doit être JPG, PNG ou WEBP et peser au maximum 5 Mo.");
+ const extension={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[file.type];
+ const path="catalogue/"+crypto.randomUUID()+"."+extension;
+ const {error}=await db.storage.from("product-images").upload(path,file,{contentType:file.type});
+ if(error)throw error;
+ return db.storage.from("product-images").getPublicUrl(path).data.publicUrl;
+}
 function validateCategoryDimensions(url){return new Promise((resolve,reject)=>{const img=new Image();const timer=setTimeout(()=>reject(Error("Image inaccessible.")),10000);img.onload=()=>{clearTimeout(timer);if(img.naturalWidth>1040||img.naturalHeight>680)reject(Error("Dimensions "+img.naturalWidth+" × "+img.naturalHeight+" px : maximum 1040 × 680 px."));else resolve()};img.onerror=()=>{clearTimeout(timer);reject(Error("Image invalide ou inaccessible."))};img.src=url;});}
 $("#category-form").onsubmit=async e=>{
  e.preventDefault();if(!categoryReady){notify("Synchronisez les catégories avant de modifier.",true);return}const id=$("#category-id").value,name=$("#category-name").value.trim();
  const slug=($("#category-slug").value.trim()||name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""));
  if(!name||!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)){notify("Nom ou slug invalide.",true);return}
  const submit=$("#category-form button[type=submit]");if(submit.disabled)return;submit.disabled=true;
- try{let image=$("#category-image").value.trim();const file=$("#category-upload").files[0];if(file){if(file.size>1024*1024)throw Error("Image catégorie : maximum 1 Mo.");if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("Formats acceptés : JPG, PNG, WEBP.");const objectUrl=URL.createObjectURL(file);try{await validateCategoryDimensions(objectUrl)}finally{URL.revokeObjectURL(objectUrl)}image=await uploadImage(file);}else if(image){const url=new URL(image);if(url.protocol!=="https:")throw Error("Utilisez une image HTTPS.");await validateCategoryDimensions(image);}
+ try{let image=$("#category-image").value.trim();const file=$("#category-upload").files[0];if(file){if(file.size>1024*1024)throw Error("Image catégorie : maximum 1 Mo.");if(!["image/jpeg","image/png","image/webp"].includes(file.type))throw Error("Formats acceptés : JPG, PNG, WEBP.");const objectUrl=URL.createObjectURL(file);try{await validateCategoryDimensions(objectUrl)}finally{URL.revokeObjectURL(objectUrl)}image=await uploadImage(file);}else if(image&&image!==(store.categories.find(c=>c.id===id)?.image_url||"")){const url=new URL(image);if(url.protocol!=="https:")throw Error("Utilisez une image HTTPS.");await validateCategoryDimensions(image);}
  const obj={name,description:$("#category-description").value.trim(),image_url:image||null,sort_order:Number($("#category-order").value)||0,is_active:$("#category-active").value==="true"};
  if(!id)obj.slug=slug;
  const query=id?db.from("categories").update(obj).eq("id",id):db.from("categories").insert(obj);const {data,error}=await query.select("id").maybeSingle();
