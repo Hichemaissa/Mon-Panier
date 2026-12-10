@@ -26,7 +26,7 @@ function normalizeCategory(value){
  return v;
 }
 function categoryIcon(slug){
- return ({laptops:"💻",desktops:"🖥️",screens:"🖥️",printers:"🖨️",accessories:"🎧",resellers:"🏬"})[slug]||"📦";
+ return ({"services-numeriques":"🌐",laptops:"💻",desktops:"🖥️",screens:"🖥️",printers:"🖨️",accessories:"🎧",resellers:"🏬"})[slug]||"📦";
 }
 function renderCategoryLinks(categories){
  const all=[{slug:"all",name:"Tous les produits"},...categories];
@@ -38,8 +38,9 @@ function renderCategoryLinks(categories){
  if(nav){nav.querySelectorAll("[data-category]").forEach(button=>{if(button.textContent.trim()!=="Accueil")button.remove()});for(const c of categories){const button=document.createElement("button");button.dataset.category=c.slug;button.textContent=c.name;nav.appendChild(button)}}
  const cards=document.querySelector(".front-category-grid");
  if(cards){cards.replaceChildren();for(const c of categories){const link=document.createElement("a");link.className="front-category-card";link.href="?categorie="+encodeURIComponent(c.slug)+"#products";link.dataset.categoryLink=c.slug;
- if(c.image_url&&/^https:\/\//i.test(c.image_url)){const img=document.createElement("img");img.src=c.image_url;img.alt=c.name;img.loading="lazy";img.decoding="async";link.appendChild(img)}
- else{const visual=document.createElement("span");visual.textContent=categoryIcon(c.slug);visual.style.cssText="display:grid;place-items:center;width:100%;aspect-ratio:1.45;background:#fff0df;border-radius:13px;font-size:52px";link.appendChild(visual)}
+ const fallback=()=>{const visual=document.createElement("span");visual.textContent=categoryIcon(c.slug);visual.setAttribute("aria-hidden","true");visual.style.cssText="display:grid;place-items:center;width:100%;aspect-ratio:1.45;background:#fff0df;border-radius:13px;font-size:52px";return visual;};
+ if(c.image_url&&/^https:\/\//i.test(c.image_url)){const img=document.createElement("img");img.alt=c.name;img.loading="lazy";img.decoding="async";img.addEventListener("error",()=>img.replaceWith(fallback()),{once:true});link.appendChild(img);img.src=c.image_url;}
+ else link.appendChild(fallback());
  const label=document.createElement("span");label.textContent=c.name;link.append(label);const arrow=document.createElement("span");arrow.className="front-category-arrow";arrow.setAttribute("aria-hidden","true");arrow.textContent="›";link.append(arrow);cards.appendChild(link)}}
 }
 async function loadDynamicCategories(){
