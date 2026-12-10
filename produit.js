@@ -41,6 +41,7 @@ function fallbackIllustration(category){
 function renderPhoto(){
  const hero=$id("hero-photo"),thumbs=$id("thumbs");
  if(!photos.length){
+   if(!zoom.hidden)closeZoom();
    hero.innerHTML=fallbackIllustration(current.category);
    thumbs.innerHTML="";
    $id("photo-count").textContent="Photo du produit non disponible";
@@ -49,7 +50,7 @@ function renderPhoto(){
  }
  const url=photos[active];
  hero.innerHTML='<img src="'+safe(url)+'" alt="'+safe(current.name)+' — photo '+(active+1)+'" loading="eager" fetchpriority="high" decoding="async">';
- hero.querySelector("img")?.addEventListener("error",()=>{photos.splice(active,1);active=Math.min(active,Math.max(0,photos.length-1));renderPhoto()},{once:true});
+ hero.querySelector("img")?.addEventListener("error",()=>{const failed=photos.indexOf(url);if(failed<0)return;photos.splice(failed,1);active=Math.min(active,Math.max(0,photos.length-1));renderPhoto()},{once:true});
  if(!zoom.hidden){$id("zoom-image").src=url;$id("zoom-image").alt=current.name+" — photo "+(active+1)}
  thumbs.innerHTML=photos.map((u,i)=>'<button type="button" class="thumb'+(i===active?" active":"")+'" data-photo="'+i+'" aria-label="Voir la photo '+(i+1)+'"><img loading="lazy" decoding="async" src="'+safe(u)+'" alt=""></button>').join("");
  $id("photo-count").textContent=photos.length===1?"1 photo disponible":"Photo "+(active+1)+" sur "+photos.length;
@@ -148,7 +149,7 @@ function productHTML(p){
  renderPhoto();
 }
 async function fetchProduct(id){
- if(productSpecial[id])return productSpecial[id];
+ if(Object.prototype.hasOwnProperty.call(productSpecial,id))return productSpecial[id];
  if(db){
    try{
      const {data,error}=await db.from("products").select("*").eq("id",id).eq("is_active",true).maybeSingle();
@@ -192,8 +193,12 @@ async function load(){
 $id("add-cart").addEventListener("click",()=>{
  if(!current||current.inquiryOnly||current.price==null||current.stock===0)return;
  try{
-  const cart=JSON.parse(localStorage.getItem("monpanier-cart")||"{}");
-  cart[current.id]=Math.min(99,(Number(cart[current.id])||0)+1);
+  let cart;try{cart=JSON.parse(localStorage.getItem("monpanier-cart")||"{}")}catch{cart={}}
+  if(!cart||typeof cart!=="object"||Array.isArray(cart))cart={};
+  const qty=Math.max(0,Math.floor(Number(cart[current.id])||0));
+  const limit=current.stock==null?99:Math.min(99,Math.max(0,Number(current.stock)||0));
+  if(qty>=limit){alert("Quantité maximale disponible atteinte.");return}
+  cart[current.id]=qty+1;
   localStorage.setItem("monpanier-cart",JSON.stringify(cart));
   location.href="./index.html?panier=1";
  }catch(e){alert("Impossible d'ajouter au panier sur cet appareil.")}
