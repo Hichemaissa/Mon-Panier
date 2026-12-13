@@ -42,64 +42,6 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <div id="view-settings" class="hidden"><div class="panel"><h2>Coordonnées du magasin</h2><form id="settings-form"><div class="fields"><label>Nom du magasin<input id="shop-name" required></label><label>WhatsApp<input id="shop-phone" required pattern="[0-9]{9,15}"></label></div><h2>Gestion du footer et des logos</h2><p>PNG transparent recommandé : 600 × 200 px.</p><div class="fields"><label>Téléphone<input id="setting-phone" type="tel" ></label><label>Facebook<input id="setting-facebook_url" type="url" ></label><label>Instagram<input id="setting-instagram_url" type="url" ></label><label>TikTok<input id="setting-tiktok_url" type="url" ></label><label>Adresse<input id="setting-footer_address" type="text" ></label><label>Horaires<input id="setting-footer_hours" type="text" ></label><label>Texte du footer<input id="setting-footer_text" type="text" ></label><label>Logo principal (URL PNG)<input id="setting-header_logo_url" type="url" ></label><label>Importer le logo PNG (en-tête)<input id="setting-header_logo_file" type="file" accept="image/png"><img id="setting-header_logo_preview" alt="Aperçu du logo" style="display:none;max-width:100%;max-height:150px;object-fit:contain"></label><label>Logo du footer (URL PNG)<input id="setting-footer_logo_url" type="url" ></label><label>Importer le logo PNG (footer)<input id="setting-footer_logo_file" type="file" accept="image/png"><img id="setting-footer_logo_preview" alt="Aperçu du logo" style="display:none;max-width:100%;max-height:150px;object-fit:contain"></label><label>Largeur logo principal (px)<input id="setting-header_logo_width" type="number" min="40" max="400" step="1" required></label><label>Largeur logo footer (px)<input id="setting-footer_logo_width" type="number" min="40" max="400" step="1" required></label><label><input type="checkbox" id="setting-show_facebook"> Afficher facebook</label><label><input type="checkbox" id="setting-show_instagram"> Afficher instagram</label><label><input type="checkbox" id="setting-show_tiktok"> Afficher tiktok</label><label><input type="checkbox" id="setting-show_whatsapp"> Afficher whatsapp</label></div><div><button class="primary">Enregistrer</button></div></form></div></div>
 </section></main>
 <dialog id="email-dialog" aria-labelledby="email-dialog-title"><div class="flex between"><h2 id="email-dialog-title">Modifier mon e-mail</h2><button id="email-close" type="button" aria-label="Fermer">✕</button></div><form id="email-form"><label>E-mail actuel<input id="email-current" type="email" readonly></label><label>Nouvel e-mail<input id="email-new" type="email" autocomplete="email" required maxlength="254"></label><label>Confirmer le nouvel e-mail<input id="email-confirm" type="email" autocomplete="off" required maxlength="254"></label><p>Pour votre sécurité, confirmez le changement via le ou les messages envoyés par Supabase. Votre compte et vos droits restent associés au même identifiant.</p><p id="email-status" role="status" aria-live="polite"></p><button id="email-submit" type="submit" class="primary">Enregistrer la modification</button></form></dialog>
-<dialog id="disassembly" style="width:min(440px,90vw);border:0;border-radius:20px;padding:22px;color:#232338">
-<form id="transfer" style="display:grid;gap:12px">
-<strong style="color:#98420d">SERVICE REVENDEUR</strong>
-<h2 style="margin:0">Démonter un PC</h2>
-<div id="origin"></div>
-<label>N° de série du PC<input name="sn" required minlength="3" maxlength="80" autocomplete="off" list="known-sn"></label>
-<datalist id="known-sn"></datalist>
-<div id="removed" aria-live="polite" style="background:#eef5f4;padding:12px;border-radius:10px"></div>
-<label>Pièce retirée<select name="component" required></select></label>
-<label>Référence de la pièce<input name="ref" required maxlength="60"></label>
-<label>Prix de vente (DA)<input type="number" name="amount" min="1" max="999999999" required></label>
-<label><input style="width:auto" type="checkbox" required> Pièce retirée, testée et prête à vendre.</label>
-<div id="transfer-error" role="alert" style="color:#a11"></div>
-<div class="flex"><button type="button" id="cancel-transfer">Annuler</button><button class="primary" type="submit">Publier la pièce</button></div>
-</form></dialog>
-<script>
-function bindTransfers(){
- const dialog=$("#disassembly"), form=$("#transfer"), fields=form.elements,submit=form.querySelector("[type=submit]");
- let pc,history;
- const serial=()=>fields.sn.value.toUpperCase().replace(/\s/g,"");
- function preview(){
-  const used=history.filter(r=>r.serial===serial()).map(r=>r.slot);
-  $("#removed").textContent=used.length?"Déjà retiré : "+used.join(", ")+". Stock PC inchangé.":pc.stock?"Premier retrait : "+pc.stock+" → "+(pc.stock-1)+" PC complets.":"Aucun PC complet. Sélectionnez une série déjà démontée.";
-  for(const o of fields.component.options)o.disabled=used.includes(o.value);
-  if(fields.component.selectedOptions[0]?.disabled)fields.component.value="";
-  submit.disabled=!used.length&&!pc.stock;
- }
- fields.sn.oninput=preview;
- $("#cancel-transfer").onclick=()=>dialog.close();
- $("#product-list").addEventListener("click",async e=>{
-  const button=e.target.closest("[data-dismantle]");
-  if(!button||!ready.products)return;
-  const product=store.products.find(p=>p.id===button.dataset.dismantle);
-  if(!product)return;
-  button.disabled=true;
-  const {data,error}=await db.from("part_transfers").select("serial,slot").eq("source_id",product.id);
-  button.disabled=false;
-  if(error)return notify("Historique indisponible",true);
-  pc=product;history=data;form.reset();
-  $("#transfer-error").textContent="";
-  $("#origin").textContent=pc.name;
-  $("#known-sn").replaceChildren(...Array.from(new Set(data.map(r=>r.serial)),v=>new Option(v,v)));
-  fields.component.replaceChildren(new Option("Choisir…",""),...["Batterie","Écran","Clavier","RAM 1","RAM 2","SSD 1","SSD 2","HDD","Carte mère","Chargeur","Ventilateur","Wi-Fi"].map(v=>new Option(v,v)));
-  preview();dialog.showModal();
- });
- form.onsubmit=async e=>{
-  e.preventDefault();
-  if(submit.disabled||!confirm("Publier "+fields.component.value+" à "+fields.amount.value+" DA pour la série "+serial()+" ?"))return;
-  submit.disabled=true;form.inert=true;
-  dialog.oncancel=e=>e.preventDefault();
-  try{
-   const {error}=await db.rpc("transfer_component",{pc:pc.id,sn:serial(),component:fields.component.value,ref:fields.ref.value.trim(),amount:Number(fields.amount.value),expected_stock:pc.stock});
-   if(error){$("#transfer-error").textContent=error.code==="23505"?"Pièce déjà retirée.":error.message;return}
-   dialog.close();await load();notify("Pièce publiée dans Espace Revendeur.");
-  }finally{form.inert=false;dialog.oncancel=null;preview()}
- };
-}
-</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="supabase/config.js"></script>
 <script>
 "use strict";
@@ -169,7 +111,7 @@ $("#count-low").textContent=store.products.filter(x=>x.is_active&&x.stock>0&&x.s
 $("#count-out").textContent=ready.products?store.products.filter(x=>x.is_active&&x.stock===0).length:"—";
 $("#count-orders").textContent=store.orders.length;
 $("#count-total").textContent=ready.annual?fmt(annualTotal):"—";
-$("#product-list").innerHTML=store.products.filter(p=>{const q=$("#product-search").value.trim().toLowerCase();const cat=$("#product-filter").value;return (cat==="all"||p.category===cat)&&(!q||(p.name+" "+p.specs+" "+p.category).toLowerCase().includes(q))}).map(p=>'<tr><td><div class="product-cell">'+(p.image_url&&p.image_url.startsWith("https://")?'<img src="'+safe(p.image_url)+'" alt="" loading="lazy">':'<span class="product-placeholder">💻</span>')+'<b>'+safe(p.name)+'</b></div>'+(isComputerCategory(p.category)?'<button class="primary" style="display:block;margin:8px 0" type="button" data-dismantle="'+safe(p.id)+'">Démonter</button> ':'')+'</td><td>'+safe(store.categories.find(c=>c.slug===p.category)?.name||p.category)+'</td><td>'+fmt(p.price)+'</td><td>'+p.stock+'</td><td>'+(p.is_active?"Oui":"Non")+'</td><td><button data-edit="'+safe(p.id)+'">Modifier</button><button data-toggle="'+safe(p.id)+'">'+(p.is_active?"Masquer":"Publier")+'</button> <button type="button" style="color:#b91c1c;border-color:#b91c1c" data-delete="'+safe(p.id)+'">Supprimer</button></td></tr>').join("")||'<tr><td colspan="6">Aucun produit. Ajoutez les articles réels de votre boutique.</td></tr>';
+$("#product-list").innerHTML=store.products.filter(p=>{const q=$("#product-search").value.trim().toLowerCase();const cat=$("#product-filter").value;return (cat==="all"||p.category===cat)&&(!q||(p.name+" "+p.specs+" "+p.category).toLowerCase().includes(q))}).map(p=>'<tr><td><div class="product-cell">'+(p.image_url&&p.image_url.startsWith("https://")?'<img src="'+safe(p.image_url)+'" alt="" loading="lazy">':'<span class="product-placeholder">💻</span>')+'<b>'+safe(p.name)+'</b></div></td><td>'+safe(store.categories.find(c=>c.slug===p.category)?.name||p.category)+'</td><td>'+fmt(p.price)+'</td><td>'+p.stock+'</td><td>'+(p.is_active?"Oui":"Non")+'</td><td><button data-edit="'+safe(p.id)+'">Modifier</button><button data-toggle="'+safe(p.id)+'">'+(p.is_active?"Masquer":"Publier")+'</button> <button type="button" style="color:#b91c1c;border-color:#b91c1c" data-delete="'+safe(p.id)+'">Supprimer</button></td></tr>').join("")||'<tr><td colspan="6">Aucun produit. Ajoutez les articles réels de votre boutique.</td></tr>';
 $("#stock-list").innerHTML=store.products.map(p=>'<tr><td>'+safe(p.name)+'</td><td>'+p.stock+'</td><td><input data-qty="'+safe(p.id)+'" type="number" inputmode="numeric" min="0" max="999999" step="1" value="'+p.stock+'" aria-label="Stock de '+safe(p.name)+'"></td><td><button class="primary" data-stock-save="'+safe(p.id)+'">Enregistrer</button></td></tr>').join("")||'<tr><td colspan="4">Aucun produit.</td></tr>';
 $("#order-list").innerHTML=store.orders.map(o=>{
 const items=store.items.filter(i=>i.order_id===o.id);
@@ -287,7 +229,6 @@ $("#seed-suggestions").onclick=async function(){
 };
 $("#add").onclick=()=>edit(null);
 $("#cancel").onclick=()=>$("#editor").classList.add("hidden");
-bindTransfers();
 $("#product-list").onclick=async e=>{
 const ed=e.target.closest("[data-edit]"),tg=e.target.closest("[data-toggle]");
 const del=e.target.closest("[data-delete]");
