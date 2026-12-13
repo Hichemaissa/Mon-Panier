@@ -111,14 +111,51 @@ function laptopGuide(p){
  const title=[brand.toUpperCase(),cpu.join(" / ")].filter(Boolean).join(" · ")||p.name;
  return {p,title,rows,candidate,options,conflict:cpu.length>1,search:[title,candidate,...options.flat(),...rows.flat()].join(" ")};
 }
+function modelMatches(q){
+ const db=window.acerDB;
+ const rows=[
+ ["Lenovo ThinkPad Yoga 11e Gen 3 · 20GA0013**", "https://psref.lenovo.com/Detail/ThinkPad_Yoga_11e_3rd_Gen?M=20GA0013%2A%2A","3 cellules · 42 Wh","11,6″ IPS HD · 1366 × 768","","Celeron N3150"],
+ ["Lenovo ThinkPad T480 · 20L60016GE","https://psref.lenovo.com/detail/ThinkPad_T480?M=20L60016GE","24 Wh interne + 24 Wh amovible","14″ WVA tactile · 1920 × 1080 · 250 nits","Allemand rétroéclairé"],
+ ...(db?.data||[]).map(([name,i,b,e,k])=>["Acer "+name,db.urls[i],b,e,k])
+ ];
+ const key=s=>s.toLowerCase().replace(/[^a-z0-9]/g,"");
+ const words=q.toLowerCase().replace(/آيسر|أيسر|ايسر|آسر|اسر/g,"acer").replace(/لينوفو/g,"lenovo").replace(/أسباير|اسباير/g,"aspire").replace(/[٠-٩]/g,c=>c.charCodeAt(0)-1632).replace(/\b(aspire|swift|spin|nitro)\s+(\d)\b/g,"$1$2").trim().split(/\s+/).map(key).filter(Boolean);
+ if(q&&!words.length)return [];
+ return rows.filter(([name,url,b,e,k,cpu])=>{
+ const fields=[name,b,e,k,cpu].filter(Boolean).map(key);
+ return words.every(w=>/^(aspire|swift|spin|nitro)\d$/.test(w)?new RegExp(w+"(?![0-9])").test(fields[0]):fields.some(f=>f.includes(w)));
+ }).sort((a,b)=>b.slice(2,5).filter(Boolean).length-a.slice(2,5).filter(Boolean).length);
+}
+function showModels(grid,matches){
+ const panel=document.createElement("section");
+ panel.style.cssText="grid-column:1/-1;background:#f0f7f6;padding:16px;border-radius:18px;color:#163d39";
+ panel.innerHTML='<strong>Références constructeur · '+matches.length+'</strong><p>Recherchez une série ou un code dans la barre de recherche (Aspire 5, A514-33, 20GA0013). Vérifiez la variante et la référence de chaque pièce avant commande.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:12px"></div><button type="button" class="view-btn" style="margin-top:12px">Afficher la suite</button>';
+ const more=panel.lastElementChild;
+ let offset=0;
+ function appendPage(){
+ const page=matches.slice(offset,offset+6);
+ more.previousElementSibling.insertAdjacentHTML("beforeend",page.map(([name,url,b,e,k,cpu])=>
+ '<article style="background:white;padding:16px;border-radius:14px;overflow-wrap:anywhere;line-height:1.55"><strong>'+safe(name)+'</strong>'+(cpu?' · '+safe(cpu):'')+
+ [["Écran",e],["Clavier",k],["Batterie",b]].map(([label,value])=>'<p style="margin:10px 0;border-top:1px solid #edf1ef"><b>'+label+'</b><br>'+safe(value||"Non documenté")+'</p>').join("")+
+ (/^https:\/\//.test(url)?'<a style="color:#086457;text-decoration:underline" target="_blank" rel="noopener noreferrer" href="'+safe(url)+'">Consulter la source ↗</a>':'')+'</article>').join(""));
+ offset+=page.length;
+ if(offset>=matches.length)more.remove();
+ }
+ more.onclick=appendPage;
+ appendPage();
+ grid.prepend(panel);
+}
 function renderPartGuides(q,count){
  const grid=$("#productsGrid");
  const clean=v=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
  const guides=allProducts().filter(p=>p.category==="laptops").map(laptopGuide)
  .filter(g=>clean(q).split(/\s+/).every(w=>clean(g.search).includes(w)));
  $("#resultsHint").textContent="Espace Revendeur · "+guides.length+" fiches PC · "+count+" articles";
+ const matches=modelMatches(q);
+ if(!count&&(guides.length||matches.length))grid.replaceChildren();
+ $("#resultsHint").textContent+=" · "+matches.length+" modèles";
+ if(matches.length)showModels(grid,matches);
  if(!guides.length)return;
- if(!count)grid.replaceChildren();
  const html=guides.map(({p,title,rows,candidate,options,conflict})=>`
  <article style="min-width:0;overflow-wrap:anywhere;border:1px solid #dbe3ed;border-radius:18px;background:white;color:#202437;padding:18px;line-height:1.5">
  <strong style="color:#12695b;font-size:12px">PIÈCES DU PC · FICHE TECHNIQUE</strong>
@@ -128,7 +165,7 @@ function renderPartGuides(q,count){
  <dl>${rows.map(([label,value])=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #eee"><dt>${label}</dt><dd style="margin:0;text-align:right;color:${value?"#263752":"#925018"}">${safe(value||"À vérifier")}</dd></div>`).join("")}</dl>
  ${candidate.startsWith("Acer ")?`<div style="padding:12px;background:#fff5dc;border-radius:12px"><b>${safe(candidate)} · Options à vérifier</b>${options.map(([label,v])=>"<p>"+label+" : "+safe(v)+"</p>").join("")}</div>`:candidate?`<div style="padding:12px;background:#fff5dc;border-radius:12px;color:#713e0c"><b>Modèle possible · ${safe(candidate)}</b><br>Variante Lenovo 20GA0013** : écran IPS 11,6″ HD, batterie 42 Wh. Vérifier le MTM et la taille de l’écran. <a href="https://psref.lenovo.com/Detail/ThinkPad_Yoga_11e_3rd_Gen?M=20GA0013%2A%2A" target="_blank" rel="noopener">Source Lenovo</a></div>`:""}
  </article>`).join("");
- grid.insertAdjacentHTML("afterbegin",'<div style="grid-column:1/-1;padding:14px;background:#eef7f5;color:#16534a;border-radius:12px"><b>Repérage des pièces</b> · Données des annonces. Compatibilité et disponibilité à confirmer sur les étiquettes des pièces. Ces fiches ne constituent pas un stock séparé.</div>'+html);
+ grid.insertAdjacentHTML("beforeend",'<div style="grid-column:1/-1;padding:14px;background:#eef7f5;color:#16534a;border-radius:12px"><b>Repérage des pièces</b> · Données des annonces. Compatibilité et disponibilité à confirmer sur les étiquettes des pièces. Ces fiches ne constituent pas un stock séparé.</div>'+html);
 }
 
 function renderProducts(){
