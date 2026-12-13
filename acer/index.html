@@ -76,10 +76,32 @@ document.querySelector('main').innerHTML=mode?'<i data-tab="stock"></i>':''
    return `<p><b>${kind}</b> · ${options.join(' / ')||'Aucune référence vérifiée'}</p>`;
   }).join('');
  }
- function preview(){
-  if(admin)find('#pc-guide').innerHTML=guide(find('#pc-new input').value);
+ const compact=m=>norm(m).replace(/[^a-z0-9]/g,'');
+ function family(m){
+  const q=compact(m);
+  return q.length>0 && ['aceraspire5a51556','aspire5a51556','acera51556','a51556'].some(x=>x.startsWith(q));
  }
- if(admin)find('#pc-new input').oninput=preview;
+ function preview(){
+  if(!admin)return;
+  const m=find('#pc-new input').value;
+  const partial=family(m)&&key(m)!==key(modelName);
+  find('#pc-guide').innerHTML=partial?
+   '<b>Modèle disponible · تأكد من الكود على الجهاز</b><p><button type="button" id="choose-acer" style="background:#006965;color:white;width:100%">Acer Aspire 5 · A515-56 ✓</button></p><small>Suggestions pour A515-56 uniquement</small>'+guide(modelName):guide(m);
+  if(partial)find('#choose-acer').onclick=()=>{
+   find('#pc-new input').value=modelName;
+   preview();
+  };
+ }
+ if(admin){
+  const field=find('#pc-new input');
+  field.oninput=preview;
+  field.onfocus=()=>field.select();
+  find('#pc-new').addEventListener('submit',e=>{
+   if(family(field.value)&&key(field.value)!==key(modelName)){
+    e.preventDefault();e.stopPropagation();preview();find('#choose-acer').focus();
+   }
+  });
+ }
  function render(){
   if(admin){
    find('#pc-models').innerHTML=[...new Set([modelName,...records.map(x=>x.model)])].map(m=>'<option value="'+esc(m)+'"></option>').join('');
@@ -122,7 +144,15 @@ document.querySelector('main').innerHTML=mode?'<i data-tab="stock"></i>':''
   if(error){list.replaceChildren();msg.textContent='Stock indisponible. Réessayez.';return}
   records=data;render();
  }
- search.oninput=render;
+ search.oninput=()=>{
+  render();
+  if(admin&&family(search.value)){
+   const link=document.createElement('button');
+   link.textContent='Voir Acer Aspire 5 · A515-56';
+   link.onclick=()=>{find('#pc-new input').value=modelName;preview();box.scrollTop=0};
+   list.prepend(link);
+  }
+ };
  find('button').onclick=()=>box.close();
  let timer;
  box.onclose=()=>{clearInterval(timer);records=[];list.replaceChildren();search.value='';version++};
@@ -190,7 +220,7 @@ document.querySelector('main').innerHTML=mode?'<i data-tab="stock"></i>':''
 })();
 
 document.querySelector('main button').click()
-if(mode){const field=document.querySelector('#pc-new input');field.value='A515-56';field.oninput()}
+if(mode){const field=document.querySelector('#pc-new input');field.value='Acer Aspire 5';field.oninput()}
 }
 view(true)
 </script></html>
