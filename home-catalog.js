@@ -87,6 +87,55 @@ function computerSpecsHTML(p){
  return '<dl class="computer-specs" style="display:grid;grid-template-columns:minmax(0,1fr);gap:6px;margin:10px 0 0;padding:0;font-size:12px;line-height:1.4">'+
  [["Génération",s.generation],["RAM",s.ram],["Stockage",s.storage]].map(([label,value])=>'<div style="display:grid;grid-template-columns:minmax(0,0.85fr) minmax(0,1.15fr);align-items:center;gap:8px;min-width:0;padding:9px 10px;background:#fff7ef;border:1px solid #f0e1d4;border-radius:12px"><dt style="color:#78665a;overflow-wrap:anywhere">'+label+'</dt><dd style="margin:0;font-weight:700;text-align:right;overflow-wrap:anywhere;min-width:0">'+safe(value||"Non renseigné")+'</dd></div>').join("")+'</dl>';
 }
+function laptopGuide(p){
+ const t=p.name+" • "+p.specs;
+ const cpu=[...new Set((t.match(/\b(?:N\d{4}|B\d{3}|i[3579]-\d{4,5}[a-z]*|A\d-\d{4}[a-z]*)\b/gi)||[]).map(x=>x.toUpperCase()))];
+ const screen=t.match(/(?:écran|ecran|ecr)\s*:?\s*(\d{1,2}(?:[.,]\d)?)\s*(?:"|″|pouces?)/i);
+ const ram=t.match(/ram\s*:?\s*(\d+\s*g[ob])/i);
+ const disk=t.match(/(?:SSD|HDD)\s*(?:M\.?2|NVMe|SATA)?\s*:?\s*\d+\s*[gt][ob]/gi)||[];
+ const brand=t.match(/\b(lenovo|acer|asus|samsung|dell|hp|msi|apple)\b/i)?.[0]||"";
+ const yoga=/lenovo/i.test(brand)&&cpu.includes("N3150")&&/tactile/i.test(t)&&/360/.test(t)&&/^(12|11[.,]6)$/.test(screen?.[1]);
+ const rows=[
+ ["Écran",screen?screen[1]+"″"+(/tactile/i.test(t)?" tactile":""):""],
+ ["Clavier",t.match(/\b(?:AZERTY|QWERTY|QWERTZ)\b/i)?.[0]],
+ ["Batterie",t.match(/\d+(?:[.,]\d+)?\s*(?:Wh|mAh)\b/i)?.[0]],
+ ["RAM",[ram?.[1],t.match(/\b(?:LP)?DDR[2345]L?\b/i)?.[0]].filter(Boolean).join(" ")],
+ ["Stockage",[...new Set(disk.map(v=>v.replace(/\s*:\s*/g," ").replace(/\s+/g," ").toUpperCase()))].join(" + ")],
+ ["Chargeur",t.match(/chargeur\s*:?\s*(\d+\s*W)\b/i)?.[1]]
+ ];
+ for(const row of rows){
+  const label=row[0]==="Écran"?"[ÉE]cran":row[0];
+  const ref=t.match(new RegExp(label+"\\s*(?:FRU|P/N|réf\\.?)\\s*[:#]?\\s*([a-z0-9][a-z0-9.-]{3,30})","i"));
+  if(ref)row[1]=[row[1],"Réf. annoncée : "+ref[1]].filter(Boolean).join(" · ");
+ }
+ const acerCode=/acer/i.test(brand)&&t.match(/\b[A-Z]{1,5}\d{3,4}-[A-Z0-9]{2,6}\b/i)?.[0];
+ const hits=acerCode?window.acerDB?.data.filter(r=>r[0].toUpperCase().endsWith("("+acerCode.toUpperCase()+")")):[];
+ const acer=hits?.length===1?hits[0]:null;
+ const options=acer?[["Batterie",acer[2]],["Écran",acer[3]],["Clavier",acer[4]]].filter(r=>r[1]):[];
+ const candidate=acer?"Acer "+acer[0]:yoga?"ThinkPad Yoga 11e · 3e génération":"";
+ const title=[brand.toUpperCase(),cpu.join(" / ")].filter(Boolean).join(" · ")||p.name;
+ return {p,title,rows,candidate,options,conflict:cpu.length>1,search:[t,candidate,...options.flat(),...rows.flat()].join(" ")};
+}
+function renderPartGuides(q,count){
+ const grid=$("#productsGrid");
+ const clean=v=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+ const guides=allProducts().filter(p=>p.category==="laptops").map(laptopGuide)
+ .filter(g=>clean(q).split(/\s+/).every(w=>clean(g.search).includes(w)));
+ $("#resultsHint").textContent="Espace Revendeur · "+guides.length+" fiches PC · "+count+" articles";
+ if(!guides.length)return;
+ if(!count)grid.replaceChildren();
+ const html=guides.map(({p,title,rows,candidate,options,conflict})=>`
+ <article style="min-width:0;overflow-wrap:anywhere;border:1px solid #dbe3ed;border-radius:18px;background:white;color:#202437;padding:18px;line-height:1.5">
+ <strong style="color:#12695b;font-size:12px">PIÈCES DU PC · FICHE TECHNIQUE</strong>
+ <h3 style="margin:6px 0">${safe(title)}</h3>
+ <details><summary style="cursor:pointer">Annonce d’origine</summary>${safe(p.name)}<br>${safe(p.specs)}</details>
+ ${conflict?'<p style="color:#963e0a">Références processeur contradictoires. Vérifier le modèle avant commande.</p>':""}
+ <dl>${rows.map(([label,value])=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #eee"><dt>${label}</dt><dd style="margin:0;text-align:right;color:${value?"#263752":"#925018"}">${safe(value||"À vérifier")}</dd></div>`).join("")}</dl>
+ ${candidate.startsWith("Acer ")?`<div style="padding:12px;background:#fff5dc;border-radius:12px"><b>${safe(candidate)} · Options à vérifier</b>${options.map(([label,v])=>"<p>"+label+" : "+safe(v)+"</p>").join("")}</div>`:candidate?`<div style="padding:12px;background:#fff5dc;border-radius:12px;color:#713e0c"><b>Modèle possible · ${safe(candidate)}</b><br>Variante Lenovo 20GA0013** : écran IPS 11,6″ HD, batterie 42 Wh, chargeur 45 W, SSD 256 Go. Comparer le MTM : la taille et le stockage peuvent différer de l’annonce. <a href="https://psref.lenovo.com/Detail/ThinkPad_Yoga_11e_3rd_Gen?M=20GA0013%2A%2A" target="_blank" rel="noopener">Source Lenovo</a></div>`:""}
+ </article>`).join("");
+ grid.insertAdjacentHTML("afterbegin",'<div style="grid-column:1/-1;padding:14px;background:#eef7f5;color:#16534a;border-radius:12px"><b>Repérage des pièces</b> · Données des annonces. Compatibilité et disponibilité à confirmer sur les étiquettes des pièces. Ces fiches ne constituent pas un stock séparé.</div>'+html);
+}
+
 function renderProducts(){
  const q=state.query.trim().toLowerCase();
  let arr=allProducts().filter(p=>(state.cat==="all"||p.category===state.cat)&&(!state.favoritesOnly||state.favorites.has(p.id))&&(p.name+" "+p.specs+" "+(categoryNames[p.category]||p.category)).toLowerCase().includes(q));
@@ -102,6 +151,7 @@ function renderProducts(){
  <div class="product-content"><div class="product-category">${safe(categoryNames[p.category]||"Produits")}</div><h3 class="product-name">${safe(p.name)}</h3><div class="product-specs">${safe(readComputerSpecs(p).description)}</div>${computerSpecsHTML(p)}
  <div class="price-wrap"><span class="price">${priceHTML(p)}</span>${p.oldPrice?`<span class="old-price">${fmt(p.oldPrice)}</span>`:""}</div>
  <div class="product-actions"><button class="add-btn" data-action="requestWhatsApp" data-id="${p.id}">Demander sur WhatsApp</button><button class="view-btn" data-action="detail" data-id="${p.id}" aria-label="Détails du produit">↗</button></div></div></article>`).join(""):`<div class="empty"><h3>Aucun produit trouvé 🔍</h3><p>Essayez une autre recherche ou catégorie.</p><button class="btn btn-light" data-action="reset">Tous les produits</button></div>`;
+ if(["espace-revendeur","resellers"].includes(state.cat))renderPartGuides(q,arr.length);
  updateBadges();
 }
 function updateBadges(){$("#cartCount").textContent=Object.values(state.cart).reduce((a,n)=>a+n,0);$("#favCount").textContent=state.favorites.size}
