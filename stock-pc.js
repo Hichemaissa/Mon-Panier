@@ -45,10 +45,18 @@
    const rows=parts.filter(p=>p.state!=='Vendue').map(p=>{
     const refs=new Set(records.filter(x=>norm(x.model)===norm(u.model)).flatMap(x=>x.pc_parts.filter(y=>y.kind===p.kind&&y.reference&&['Disponible','Réservée','Vendue'].includes(y.state)).map(y=>y.reference)));
     return `<form data-id="${p.id}"><strong>${esc(p.kind)}</strong>
-    <input aria-label="Référence" placeholder="Référence / caractéristiques" list="r${p.id}" value="${esc(p.reference)}">
+    <input aria-label="Référence" placeholder="P/N sur la pièce" list="r${p.id}" value="${esc(p.reference)}">
     <datalist id="r${p.id}">${[...refs].map(r=>'<option value="'+esc(r)+'"></option>').join('')}</datalist>
     <input type="number" aria-label="Prix DA" placeholder="Prix DA" min="1" value="${p.price??''}">
     <select aria-label="État">${statuses.map(s=>'<option '+(s===p.state?'selected':'')+'>'+s+'</option>').join('')}</select>
+    <details style="width:100%"><summary>Contrôle · ${esc(p.review)}</summary>
+    <p>Consultez la fiche constructeur avec le numéro de série si disponible. Sinon, indiquez le document technique utilisé.</p>
+    <input name="sourceNote" placeholder="Source et modèle vérifiés" value="${esc(p.source_note)}">
+    <input name="expected" placeholder="P/N selon la source" value="${esc(p.expected_ref)}">
+    <label>Photo privée de l’étiquette (5 Mo)<input type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+    ${p.label_path?'<button type="button" data-photo="'+esc(p.label_path)+'">Voir la photo</button>':''}
+    <select name="review" aria-label="Contrôle">${['À vérifier','Vérifiée','Incompatible'].map(s=>'<option '+(s===p.review?'selected':'')+'>'+s+'</option>').join('')}</select>
+    </details>
     <button type="submit">Enregistrer</button>${['Disponible','Réservée'].includes(p.state)?'<button type="submit" value="sell">Vendre</button>':''}</form>`;
    }).join('');
    return `<details id="u${u.id}" ${opened.has('u'+u.id)||q||records.length===1?'open':''}><summary>${esc(u.model)} · ${esc(u.serial||u.id.slice(0,8))} · ${u.pc_parts.filter(p=>p.state==='Disponible').length} disponible(s)</summary>
@@ -74,6 +82,15 @@
   refresh();if(!admin)timer=setInterval(refresh,15000);
  };
  if(!admin)return;
+ list.onclick=async e=>{
+  const path=e.target.dataset.photo;
+  if(!path)return;
+  const {data,error}=await client.storage.from('pc-labels').createSignedUrl(path,60);
+  if(error){msg.textContent='Photo inaccessible.';return}
+  const img=document.createElement('img');
+  img.src=data.signedUrl;img.alt='Étiquette';img.style.maxWidth='100%';
+  e.target.replaceWith(img);
+ };
  box.onsubmit=async e=>{
   e.preventDefault();
   const f=e.target,[a,b,c]=f.elements,{unit,id}=f.dataset;
@@ -90,7 +107,26 @@
     if(!confirm('Confirmer la vente de '+part.kind+' · '+a.value+' à '+b.value+' DA ?'))return;
     notice=part.kind+' vendue. Retirée du stock et du catalogue.';
    }
-   request=client.from('pc_parts').update({reference:a.value.trim(),price:Number(b.value)||null,state}).eq('id',id).eq('state',part.state).select('id').single();
+   const fields=f.elements, file=fields.photo.files[0],source_note=fields.sourceNote.value.trim(),expected_ref=fields.expected.value.trim();
+   let review=fields.review.value,label_path=part.label_path;
+   const trading=['Disponible','Réservée','Vendue'].includes(state);
+   if(trading&&review!=='Vérifiée'){msg.textContent='Ouvrez Contrôle et vérifiez la pièce avant publication.';return}
+   if(review==='Vérifiée'){
+    if(!a.value.trim()||expected_ref.toUpperCase()!==a.value.trim().toUpperCase()||source_note.length<5||(!file&&!label_path)){
+     msg.textContent='Vérification refusée. Source, photo et deux P/N identiques requis.';return
+    }
+    if((file||part.review!==review||part.reference!==a.value.trim()||part.expected_ref!==expected_ref||part.source_note!==source_note)&&!confirm('Je confirme avoir comparé le P/N à la source, contrôlé la présence et testé cette pièce.'))return;
+   }
+   if(file){
+    if(f.inert)return;
+    if(file.size>5242880||!['image/jpeg','image/png','image/webp'].includes(file.type)){msg.textContent='Photo JPG, PNG ou WebP de 5 Mo maximum.';return}
+    label_path=id+'/'+crypto.randomUUID()+'.'+file.type.split('/')[1];
+    f.inert=true;
+    const upload=await client.storage.from('pc-labels').upload(label_path,file);
+    f.inert=false;
+    if(upload.error){msg.textContent='Envoi de la photo impossible.';return}
+   }
+   request=client.from('pc_parts').update({review,label_path,source_note,expected_ref,reference:a.value.trim(),price:Number(b.value)||null,state}).eq('id',id).eq('state',part.state).select('id').single();
   }
   if(f.inert)return;
   f.inert=true;
