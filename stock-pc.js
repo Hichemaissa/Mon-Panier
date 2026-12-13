@@ -23,7 +23,7 @@
  #pc-stock output{display:block;position:sticky;top:0;background:#fff3df;color:#713b00}
  #pc-stock input[type=number]{width:120px}
  </style><section><strong>${title}</strong><button type="button">Fermer ×</button></section>
- ${admin ? '<form id="pc-new"><input required minlength="2" maxlength="120" placeholder="Marque et modèle exact" aria-label="Modèle"><input maxlength="100" placeholder="N° série (privé, facultatif)" aria-label="Numéro de série"><button type="submit">Ajouter un PC</button></form><p>Liste indicative pour portables. Vérifiez chaque pièce. Les références proposées proviennent des contrôles précédents du même modèle.</p>' : ''}
+ ${admin ? '<form id="pc-new"><input required minlength="2" maxlength="120" list="pc-models" placeholder="Marque et modèle exact" aria-label="Modèle"><input maxlength="100" placeholder="N° série (privé, facultatif)" aria-label="Numéro de série"><button type="submit">Ajouter un PC</button></form><datalist id="pc-models"></datalist><aside id="pc-guide" aria-live="polite"></aside>' : ''}
  <input type="search" aria-label="Filtrer" placeholder="Modèle, pièce, référence…">
  <output role="status"></output><div></div>`;
  document.body.append(box);
@@ -33,7 +33,39 @@
  const money=p=>p.price?.toLocaleString('fr-FR')+' DA';
  const norm=s=>s.trim().toLowerCase().normalize('NFD').replace(/\p{M}/gu,'');
  const statuses=['À vérifier','Disponible','Réservée','Défectueuse','Manquante'];
+ const kinds=['Batterie','Écran','Clavier'];
+ const modelName='Acer Aspire 5 A515-56';
+ const key=m=>['acer aspire 5 a515-56','acer a515-56','a515-56'].includes(norm(m))?norm(modelName):norm(m);
+ const source='https://www.ipc-computer.fr/acer/notebook/aspire-serie/5/aspire-5-a515-56/';
+ const catalog={
+  Batterie:[['AP20CBL · 53 Wh · 11,55 V','batterie-77720410']],
+  Écran:[['IPS · 1920 × 1080 · mat · 60 Hz',''],['TN · 1920 × 1080 · mat · 60 Hz','ecran-76975352']],
+  Clavier:[['DE avec ou sans rétroéclairage · topcase',''],['US rétroéclairé · topcase','']]
+ };
+ function verified(model,kind){
+  return [...new Set(records.filter(x=>key(x.model)===key(model)).flatMap(x=>x.pc_parts
+   .filter(y=>y.kind===kind&&y.review==='Vérifiée'&&y.reference&&y.reference.trim()===y.expected_ref?.trim())
+   .map(y=>y.reference)))];
+ }
+ function guide(model){
+  if(!model.trim())return 'Saisissez le modèle exact, par exemple A515-56.';
+  const known=key(model)===key(modelName);
+  return '<b>'+esc(known?modelName:model)+' · À confirmer sur chaque pièce</b>'+kinds.map(kind=>{
+   const refs=verified(model,kind);
+   const options=known?catalog[kind].map(([label,path])=>`<a target="_blank" rel="noopener noreferrer" href="${source+path}">${label} ↗</a>`):[];
+   if(refs.length)options.push('Déjà contrôlé sur ce modèle : '+refs.map(esc).join(', '));
+   return `<p><b>${kind}</b> · ${options.join(' / ')||'Aucune référence vérifiée'}</p>`;
+  }).join('');
+ }
+ function preview(){
+  if(admin)find('#pc-guide').innerHTML=guide(find('#pc-new input').value);
+ }
+ if(admin)find('#pc-new input').oninput=preview;
  function render(){
+  if(admin){
+   find('#pc-models').innerHTML=[...new Set([modelName,...records.map(x=>x.model)])].map(m=>'<option value="'+esc(m)+'"></option>').join('');
+   preview();
+  }
   const q=norm(search.value), matches=s=>norm(s).includes(q);
   const opened=new Set([...list.querySelectorAll('details[open]')].map(d=>d.id));
   list.innerHTML=records.map(u=>{
@@ -43,7 +75,7 @@
    if(q&&!parts.length)return '';
    const sold=parts.filter(p=>p.state==='Vendue');
    const rows=parts.filter(p=>p.state!=='Vendue').map(p=>{
-    const refs=new Set(records.filter(x=>norm(x.model)===norm(u.model)).flatMap(x=>x.pc_parts.filter(y=>y.kind===p.kind&&y.reference&&['Disponible','Réservée','Vendue'].includes(y.state)).map(y=>y.reference)));
+    const refs=verified(u.model,p.kind);
     return `<form data-id="${p.id}"><strong>${esc(p.kind)}</strong>
     <input aria-label="Référence" placeholder="P/N sur la pièce" list="r${p.id}" value="${esc(p.reference)}">
     <datalist id="r${p.id}">${[...refs].map(r=>'<option value="'+esc(r)+'"></option>').join('')}</datalist>
@@ -60,7 +92,7 @@
     <button type="submit">Enregistrer</button>${['Disponible','Réservée'].includes(p.state)?'<button type="submit" value="sell">Vendre</button>':''}</form>`;
    }).join('');
    return `<details id="u${u.id}" ${opened.has('u'+u.id)||q||records.length===1?'open':''}><summary>${esc(u.model)} · ${esc(u.serial||u.id.slice(0,8))} · ${u.pc_parts.filter(p=>p.state==='Disponible').length} disponible(s)</summary>
-   ${rows}<form data-unit="${u.id}"><input required maxlength="80" placeholder="Autre pièce" aria-label="Autre pièce"><button type="submit">Ajouter une pièce</button></form>
+   <details><summary>Compatibilité et sources</summary>${guide(u.model)}</details>${rows}
    ${sold.length?'<h4>Historique des ventes</h4>':''}${sold.map(p=>'<p>Vendue · '+esc(p.kind)+' · '+esc(p.reference)+' · '+money(p)+' · '+new Date(p.sold_at).toLocaleString('fr-FR')+'</p>').join('')}</details>`;
   }).join('')||'<p>Aucun résultat.</p>';
  }
@@ -96,6 +128,7 @@
   const f=e.target,[a,b,c]=f.elements,{unit,id}=f.dataset;
   let request,notice='Stock mis à jour.';
   if(f.id==='pc-new'){
+   if(!a.value.trim())return;
    request=client.from('pc_units').insert({model:a.value.trim(),serial:b.value.trim()||null});
   }else if(unit){
    request=client.from('pc_parts').insert({unit_id:unit,kind:a.value.trim()});

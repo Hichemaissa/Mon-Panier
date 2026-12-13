@@ -65,7 +65,7 @@ create trigger pc_sale before update on public.pc_parts for each row execute fun
 create function public.pc_suggest() returns trigger language plpgsql set search_path='' as $$
 begin
  insert into public.pc_parts(unit_id,kind)
- select new.id,k from unnest(array['Écran','RAM','Clavier','Batterie','SSD / HDD','Carte mère','Ventilateur']) k;
+ select new.id,k from unnest(array['Batterie','Écran','Clavier']) k;
  return new;
 end $$;
 create trigger pc_seed after insert on public.pc_units for each row execute function public.pc_suggest();
