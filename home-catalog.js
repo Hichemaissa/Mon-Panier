@@ -129,7 +129,7 @@ function modelMatches(q){
 function showModels(grid,matches){
  const panel=document.createElement("section");
  panel.style.cssText="grid-column:1/-1;background:#f0f7f6;padding:16px;border-radius:18px;color:#163d39";
- panel.innerHTML='<strong>Références constructeur · '+matches.length+'</strong><p>Recherchez une série ou un code dans la barre de recherche (Aspire 5, A514-33, 20GA0013). Vérifiez la variante et la référence de chaque pièce avant commande.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:12px"></div><button type="button" class="view-btn" style="margin-top:12px">Afficher la suite</button>';
+ panel.innerHTML='<strong>Références de modèles · '+matches.length+'</strong><p>Recherchez une série ou un code dans la barre de recherche (Aspire 5, A514-33, 20GA0013). Vérifiez la variante et la référence de chaque pièce avant commande.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:12px"></div><button type="button" class="view-btn" style="margin-top:12px">Afficher la suite</button>';
  const more=panel.lastElementChild;
  let offset=0;
  function appendPage(){
@@ -168,7 +168,30 @@ function renderPartGuides(q,count){
  grid.insertAdjacentHTML("beforeend",'<div style="grid-column:1/-1;padding:14px;background:#eef7f5;color:#16534a;border-radius:12px"><b>Repérage des pièces</b> · Données des annonces. Compatibilité et disponibilité à confirmer sur les étiquettes des pièces. Ces fiches ne constituent pas un stock séparé.</div>'+html);
 }
 
+function syncPartSearch(){
+ let box=document.getElementById("parts-search");
+ if(!["espace-revendeur","resellers"].includes(state.cat)){box?.remove();return}
+ if(!box){
+  box=document.createElement("section");
+  box.id="parts-search";
+  box.style.cssText="background:linear-gradient(115deg,#103442,#095c58);color:white;padding:clamp(16px,3vw,32px);border-radius:18px;margin:16px 0;grid-column:1/-1";
+  box.innerHTML='<label for="parts-ref" style="font-size:23px;font-weight:750">Pièces par modèle</label><p dir="rtl" style="color:white;margin:10px 0">اكتب مرجع الحاسوب للبحث عن الشاشة والكلافي والبطارية</p><input id="parts-ref" type="search" placeholder="Modèle ou référence…" style="width:100%;box-sizing:border-box;padding:15px;border-radius:12px;border:none;font-size:16px;background:white;color:#103442">';
+  const field=box.querySelector("input");
+  field.oninput=()=>{state.query=field.value;$("#searchDesktop").value=$("#searchMobile").value=field.value;renderProducts()};
+  for(const label of ["Acer Aspire 5","A514-33","Lenovo","T480","N3150"]){
+   const btn=document.createElement("button");
+   btn.type="button";btn.textContent=label;
+   btn.style.cssText="cursor:pointer;border:1px solid #ffffff77;border-radius:20px;padding:8px 12px;background:#ffffff15;color:white;margin:12px 6px 0 0";
+   btn.onclick=()=>{field.value=label;field.oninput()};
+   box.append(btn);
+  }
+  $("#productsGrid").before(box);
+ }
+ const input=box.querySelector("input");
+ if(input.value!==state.query)input.value=state.query;
+}
 function renderProducts(){
+ syncPartSearch();
  const q=state.query.trim().toLowerCase();
  let arr=allProducts().filter(p=>(state.cat==="all"||p.category===state.cat)&&(!state.favoritesOnly||state.favorites.has(p.id))&&(p.name+" "+p.specs+" "+(categoryNames[p.category]||p.category)).toLowerCase().includes(q));
  // A category is never empty merely because its remote records are not yet available.
