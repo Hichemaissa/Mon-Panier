@@ -55,8 +55,24 @@
    const missing=document.createElement("p");missing.textContent="Fiche incomplète : aucune référence de pièce n’est inventée.";details.append(missing);
   }
  }
- function choose(row){
-  ++version;clearTimeout(timer);search.value=fullName(row);results.replaceChildren();status.textContent=row.reference_kind==="recognized_name"?"Nom du PC détecté — configuration à confirmer.":"Modèle sélectionné.";show(row);
+ const nameKey=s=>String(s||"").normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g,"");
+ async function choose(row){
+  const id=++version;clearTimeout(timer);search.value=fullName(row);results.replaceChildren();show(row);
+  status.textContent="Recherche des pièces compatibles…";
+  if(row.reference_kind!=="recognized_name"){status.textContent="Modèle sélectionné.";return}
+  try{
+   const index=await catalogIndex();if(id!==version)return;
+   const brand=nameKey(row.brand),model=nameKey(row.model),reference=nameKey(row.reference);
+   const matches=index.filter(r=>nameKey(r.brand)===brand&&(nameKey(r.reference)===reference||nameKey(r.model)===model||nameKey(fullName(r))===nameKey(fullName(row))));
+   const series=matches.filter(r=>r.reference_kind==="series");
+   if(series.length===1){show(series[0]);status.textContent="Série retrouvée — vérifiez les variantes.";return}
+   if(matches.length===1&&nameKey(matches[0].reference)===reference){show(matches[0]);status.textContent="Référence retrouvée.";return}
+   if(matches.length){
+    status.textContent="Modèle reconnu. Sélectionnez la configuration exacte pour afficher les pièces.";
+    for(const match of matches){const li=document.createElement("li"),b=document.createElement("button");b.type="button";b.textContent=fullName(match)+" — "+match.reference;b.onclick=()=>choose(match);li.append(b);results.append(li)}return;
+   }
+   status.textContent="Nom reconnu, mais aucune fiche de pièces correspondante dans la bibliothèque.";
+  }catch(e){if(id===version)status.textContent="Bibliothèque indisponible. Réessayez."}
  }
  async function run(term,id){
   try{
