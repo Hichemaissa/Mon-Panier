@@ -166,11 +166,45 @@ const pcPartNotice=document.createElement("small");
 pcPartNotice.setAttribute("role","status");
 pcPartNotice.style.cssText="display:block;grid-column:1/-1";
 $("#computer-fields .fields").append(pcPartNotice);
+// Configuration d’usine du MTM exact, source Lenovo PSREF.
+const factoryPartsByModel = new Map([
+ ["20L60016GE", {
+  source: "https://psref.lenovo.com/detail/ThinkPad_T480?M=20L60016GE",
+  battery: "Li-ion : 24 Wh interne + 24 Wh amovible",
+  screen: '14″ FHD (1920 × 1080), tactile, antireflet',
+  keyboard: "Allemand (QWERTZ), rétroéclairé"
+ }]
+]);
+const factoryPartHints = new Map(pcPartFields.map(([selector, key]) => {
+ const hint = document.createElement("small");
+ hint.style.fontWeight = "400";
+ hint.hidden = true;
+ $(selector).after(hint);
+ return [key, hint];
+}));
+const factoryPartsSource = document.createElement("a");
+factoryPartsSource.textContent = "Configuration d’origine · Lenovo PSREF";
+factoryPartsSource.target = "_blank";
+factoryPartsSource.rel = "noopener noreferrer";
+factoryPartsSource.hidden = true;
+pcPartNotice.before(factoryPartsSource);
 const automaticPartValues=new Map();
 const normalizePcModel=value=>String(value??"").normalize("NFKC").trim().toUpperCase().replace(/[‐‑‒–—−]/g,"-");
 
+function showFactoryParts(ref){
+ const model = factoryPartsByModel.get(ref);
+ for(const [key, hint] of factoryPartHints){
+  hint.textContent = model?.[key] || "";
+  hint.hidden = !hint.textContent;
+ }
+ factoryPartsSource.hidden = !model;
+ if(model)factoryPartsSource.href = model.source;
+ else factoryPartsSource.removeAttribute("href");
+}
+
 function autofillPcParts(){
  const ref=normalizePcModel($("#p-pc-ref").value);
+ showFactoryParts(ref);
  const configurationCode=/^(?:[A-Z0-9]{8,}|[A-Z0-9]{2,}(?:-[A-Z0-9]+)+)$/.test(ref)&&/[A-Z]/.test(ref)&&/\d/.test(ref);
  const knownParts=configurationCode?store.products
   .filter(product=>product.id!==$("#p-id").value)
@@ -202,6 +236,7 @@ $("#p-pc-ref").addEventListener("input",autofillPcParts);
 $("#product-form").addEventListener("reset",()=>{
  automaticPartValues.clear();
  pcPartNotice.textContent="";
+ showFactoryParts("");
 });
 $("#p-category").addEventListener("change",syncComputerFields);
 syncComputerFields();
@@ -217,6 +252,7 @@ $("#p-stock").value=p?.stock??0;
 $("#p-badge").value=p?.badge||"";
 const pc=readComputerSpecs(p);
 $("#p-pc-ref").value=pc.pcRef||"";
+showFactoryParts(normalizePcModel(pc.pcRef));
 $("#p-battery").value=pc.battery||"";
 $("#p-screen").value=pc.screen||"";
 $("#p-keyboard").value=pc.keyboard||"";
