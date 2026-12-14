@@ -184,7 +184,7 @@ function updateCatalogURL(){
  history.replaceState(null,"",url);
 }
 function renderProducts(){
- syncPartSearch();
+ document.getElementById("parts-search")?.remove();
  const q=state.query.trim().toLowerCase();
  const partsView=canonicalCategory(state.cat)==="espace-revendeur";
  document.body.classList.toggle("revendeur-view",partsView);
@@ -205,6 +205,12 @@ function renderProducts(){
   button.classList.toggle("active",current);
   if(current)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");
  });
+ if(partsView){
+  $("#resultsHint").textContent="Espace Revendeur";
+  $("#productsGrid").replaceChildren();
+  updateBadges();
+  return;
+ }
  if(state.catalogStatus==="loading"||state.catalogStatus==="unavailable"){
   const unavailable=state.catalogStatus==="unavailable";
   $("#resultsHint").textContent=unavailable?"Catalogue temporairement indisponible":"Chargement du catalogue…";
@@ -214,7 +220,6 @@ function renderProducts(){
   updateBadges();
   return;
  }
- if(partsView){renderPartGuides(q);updateBadges();return;}
  $("#productsGrid").innerHTML=arr.length?arr.map(p=>`<article class="product" data-mp-product="${safe(p.id)}" tabindex="0" role="link" aria-label="Voir le produit ${safe(p.name)}">
  <div class="product-art" data-action="detail" data-id="${p.id}" style="--glow:${p.glow||"#ffe3c2"}"><span class="tag ${p.oldPrice?"sale":""}">${safe(p.badge||"Nouveau")}</span><button class="heart ${state.favorites.has(p.id)?"active":""}" data-action="like" data-id="${p.id}" aria-label="Ajouter aux favoris">${state.favorites.has(p.id)?"♥":"♡"}</button>${art(p)}</div>
  <div class="product-content"><div class="product-category">${safe(categoryNames[p.category]||"Produits")}</div><h3 class="product-name">${safe(p.name)}</h3><div class="product-specs">${safe(readComputerSpecs(p).description)}</div>${computerSpecsHTML(p)}
