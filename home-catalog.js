@@ -18,9 +18,8 @@ function read(key,fallback){try{const v=JSON.parse(localStorage.getItem(key));re
 function write(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
 const requestedCategoryParams=new URLSearchParams(location.search);
 const requestedCategory=requestedCategoryParams.get("categorie");
-const legacyRevendeur=["resellers","espace-revendeur"].includes(requestedCategory);
-const initialCategory=!legacyRevendeur&&requestedCategory&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(requestedCategory)?requestedCategory:"all";
-const state={cat:initialCategory,sort:"default",query:(legacyRevendeur?"":requestedCategoryParams.get("q")||"").slice(0,120),inStockOnly:false,catalogStatus:"loading",favoritesOnly:false,cart:read("monpanier-cart",{}),favorites:new Set(read("monpanier-likes",[])),phone:read("monpanier-phone","213560283892"),custom:read("monpanier-custom",[])};
+const initialCategory=requestedCategory&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(requestedCategory)?requestedCategory:"all";
+const state={cat:initialCategory,sort:"default",query:(requestedCategoryParams.get("q")||"").slice(0,120),inStockOnly:false,catalogStatus:"loading",favoritesOnly:false,cart:read("monpanier-cart",{}),favorites:new Set(read("monpanier-likes",[])),phone:read("monpanier-phone","213560283892"),custom:read("monpanier-custom",[])};
 const categoryNames={laptops:"PC portables",desktops:"PC de bureau",screens:"Écrans",accessories:"Accessoires",printers:"Imprimantes",resellers:"Espace Revendeur"};
 // Fixed sample catalog remains available if the live API returns partial results.
 const CATEGORY_SAMPLES=STARTER_PRODUCTS.map(p=>({...p}));
@@ -117,17 +116,15 @@ function publishedPCs(){
  return state.custom.filter(p=>p.publishedListing===true&&p.category==="laptops");
 }
 function renderPartGuides(q){
- const grid=$("#revendeur-grid");
- if(!grid)return;
+ const grid=$("#productsGrid");
  const clean=v=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/لينوفو/g,"lenovo").replace(/اسوس|أسوس/g,"asus").replace(/سامسونج|سامسونغ/g,"samsung").replace(/بطارية/g,"batterie").replace(/شاشة/g,"ecran").replace(/كلافي/g,"clavier");
  const pcs=publishedPCs();
  const refKey=v=>clean(v).replace(/[^a-z0-9]/g,"");
  const key=refKey(q);
  const guides=pcs.map(laptopGuide).filter(g=>clean(q).split(/\s+/).every(w=>clean(g.search).includes(w))||
  (key.length>=3&&g.search.split(/[•✅|,;:]/).some(part=>refKey(part).includes(key))));
- $("#revendeur-status").textContent=state.catalogStatus==="loading"?"Chargement des références…":state.catalogStatus==="unavailable"?"Références temporairement indisponibles.":"Références · "+guides.length+" / "+pcs.length+" PC publiés";
+ $("#resultsHint").textContent="Espace Revendeur · "+guides.length+" / "+pcs.length+" PC publiés";
  grid.replaceChildren();
- if(state.catalogStatus!=="ready"&&state.catalogStatus!=="loaded"&&["loading","unavailable"].includes(state.catalogStatus))return;
  if(!guides.length){
  grid.innerHTML='<div class="empty">'+(pcs.length?"Aucun PC publié ne correspond à cette recherche. Vérifiez le modèle (MTM) ou la référence de la pièce.":"Aucun PC publié à afficher.")+'</div>';return;
  }
@@ -142,19 +139,28 @@ function renderPartGuides(q){
  grid.innerHTML=html;
 }
 function syncPartSearch(){
- const field=$("#revendeur-query"),box=$("#revendeur-brands");if(!field||!box)return;
+ let box=document.getElementById("parts-search");
+ if(!["espace-revendeur","resellers"].includes(state.cat)){box?.remove();return}
  const brands=[...new Set(publishedPCs().map(p=>laptopGuide(p).brand.toUpperCase()).filter(Boolean))];
- if(box.dataset.brands!==brands.join(",")){
-  box.dataset.brands=brands.join(",");box.replaceChildren();
-  for(const label of brands){const button=document.createElement("button");button.type="button";button.textContent=label;button.onclick=()=>{field.value=label;renderPartGuides(label)};box.append(button)}
+ if(box&&box.dataset.brands!==brands.join(",")){box.remove();box=null}
+ if(!box){
+  box=document.createElement("section");
+  box.id="parts-search";box.dataset.brands=brands.join(",");
+  box.style.cssText="background:linear-gradient(115deg,var(--aqua),#ffb15f);color:var(--ink);padding:clamp(16px,3vw,32px);border-radius:18px;margin:16px 0;grid-column:1/-1";
+  box.innerHTML='<label for="parts-ref" style="font-size:23px;font-weight:750">Pièces des PC publiés</label><p dir="rtl" style="color:var(--ink);margin:10px 0">الشاشة والكلافي والبطارية حسب إعلانات الحواسيب المنشورة فقط</p><input id="parts-ref" type="search" placeholder="Modèle ou référence…" style="width:100%;box-sizing:border-box;padding:15px;border-radius:12px;border:none;font-size:16px;background:white;color:var(--ink)">';
+  const field=box.querySelector("input");
+  field.oninput=()=>{setCatalogQuery(field.value);renderProducts()};
+  for(const label of brands){
+   const btn=document.createElement("button");
+   btn.type="button";btn.textContent=label;
+   btn.style.cssText="cursor:pointer;border:1px solid var(--line);border-radius:20px;padding:8px 12px;background:var(--panel);color:var(--ink);margin:12px 6px 0 0";
+   btn.onclick=()=>{field.value=label;field.oninput()};
+   box.append(btn);
+  }
+  $("#productsGrid").before(box);
  }
- renderPartGuides(field.value.trim());
-}
-const revendeurInput=$("#revendeur-query");
-if(revendeurInput){
- if(legacyRevendeur)revendeurInput.value=(requestedCategoryParams.get("q")||"").slice(0,120);
- revendeurInput.addEventListener("input",()=>renderPartGuides(revendeurInput.value.trim()));
- if(legacyRevendeur){const url=new URL(location.href);url.searchParams.delete("categorie");url.searchParams.delete("q");url.hash="espace-revendeur";history.replaceState(null,"",url);requestAnimationFrame(()=>$("#espace-revendeur")?.scrollIntoView())}
+ const input=box.querySelector("input");
+ if(input.value!==state.query)input.value=state.query;
 }
 const searchSelectors=["#searchDesktop","#searchMobile","#catalogSearch"];
 const searchText=value=>String(value??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase();
@@ -179,9 +185,10 @@ function updateCatalogURL(){
 function renderProducts(){
  syncPartSearch();
  const q=state.query.trim().toLowerCase();
- $("#inStockOnly").closest("label").hidden=false;
- $("#sortSelect").hidden=false;
- let arr=allProducts().filter(p=>!["resellers","espace-revendeur"].includes(p.category)&&(state.cat==="all"||p.category===state.cat)
+ const partsView=["espace-revendeur","resellers"].includes(state.cat);
+ $("#inStockOnly").closest("label").hidden=partsView;
+ $("#sortSelect").hidden=partsView;
+ let arr=allProducts().filter(p=>(state.cat==="all"||p.category===state.cat)
   &&(!state.favoritesOnly||state.favorites.has(p.id))
   &&(!state.inStockOnly||Number(p.stock)>0)
   &&matchesCatalogQuery(q,[p.name,p.specs,categoryNames[p.category]||p.category].join(" ")));
@@ -211,13 +218,12 @@ function renderProducts(){
  ${p.publishedListing?'<span class="stock-status'+(Number(p.stock)>0?' is-available':'')+'">'+(Number(p.stock)>0?'En stock':'Rupture de stock')+'</span>':''}
  <div class="price-wrap"><span class="price">${priceHTML(p)}</span>${p.oldPrice?`<span class="old-price">${fmt(p.oldPrice)}</span>`:""}</div>
  <div class="product-actions"><button class="add-btn" data-action="requestWhatsApp" data-id="${p.id}">Demander sur WhatsApp</button><button class="view-btn" data-action="detail" data-id="${p.id}" aria-label="Détails du produit">↗</button></div></div></article>`).join(""):`<div class="empty"><h3>Aucun produit trouvé 🔍</h3><p>Essayez une autre recherche ou catégorie.</p><button class="btn btn-light" data-action="reset">Tous les produits</button></div>`;
-
+ if(partsView)renderPartGuides(q);
  updateBadges();
 }
 function updateBadges(){$("#cartCount").textContent=Object.values(state.cart).reduce((a,n)=>a+n,0);$("#favCount").textContent=state.favorites.size}
 function toast(message){const t=$("#toast");t.textContent=message;t.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove("show"),2900)}
 function setCategory(cat){
- if(["resellers","espace-revendeur"].includes(cat)){const url=new URL(location.href);url.hash="espace-revendeur";history.replaceState(null,"",url);$("#espace-revendeur")?.scrollIntoView({behavior:"smooth",block:"start"});return;}
  if(cat!=="all"&&!Object.prototype.hasOwnProperty.call(categoryNames,cat))return;
  state.cat=cat;state.favoritesOnly=false;
  // Switching sections must not inherit a search that silently hides all products.

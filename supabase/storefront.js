@@ -29,21 +29,20 @@ function categoryIcon(slug){
  return ({"services-numeriques":"🌐",laptops:"💻",desktops:"🖥️",screens:"🖥️",printers:"🖨️",accessories:"🎧",resellers:"🏬"})[slug]||"📦";
 }
 function renderCategoryLinks(categories){
- categories=categories.filter(c=>!["resellers","espace-revendeur"].includes(c.slug));
  const all=[{slug:"all",name:"Tous les produits"},...categories];
  const filters=document.querySelector(".filters");
  if(filters){filters.replaceChildren();for(const c of all){const button=document.createElement("button");button.className="filter"+(state.cat===c.slug?" active":"");button.dataset.category=c.slug;button.textContent=c.slug==="all"?c.name:categoryIcon(c.slug)+" "+c.name;filters.appendChild(button)}}
  const side=document.querySelector("#sideCategories");
- if(side){side.replaceChildren();for(const c of all){const button=document.createElement("button");button.className="side-filter"+(state.cat===c.slug?" active":"");button.dataset.category=c.slug;const icon=document.createElement("span");icon.className="side-icon";icon.textContent=c.slug==="all"?"🛍️":categoryIcon(c.slug);button.append(icon,document.createTextNode(c.name));side.appendChild(button)}const button=document.createElement("button");button.className="side-filter";button.dataset.category="resellers";button.textContent="Espace Revendeur";side.appendChild(button)}
+ if(side){side.replaceChildren();for(const c of all){const button=document.createElement("button");button.className="side-filter"+(state.cat===c.slug?" active":"");button.dataset.category=c.slug;const icon=document.createElement("span");icon.className="side-icon";icon.textContent=c.slug==="all"?"🛍️":categoryIcon(c.slug);button.append(icon,document.createTextNode(c.name));side.appendChild(button)}}
  const nav=document.querySelector(".nav");
- if(nav){nav.querySelectorAll("[data-category]").forEach(button=>{if(button.textContent.trim()!=="Accueil")button.remove()});for(const c of categories){const button=document.createElement("button");button.dataset.category=c.slug;button.textContent=c.name;nav.appendChild(button)}const button=document.createElement("button");button.dataset.category="resellers";button.textContent="Espace Revendeur";nav.appendChild(button)}
+ if(nav){nav.querySelectorAll("[data-category]").forEach(button=>{if(button.textContent.trim()!=="Accueil")button.remove()});for(const c of categories){const button=document.createElement("button");button.dataset.category=c.slug;button.textContent=c.name;nav.appendChild(button)}}
  const cards=document.querySelector(".front-category-grid");
- if(cards){const resellerCard=cards.querySelector(".revendeur-category-card");const originalImages=new Map(Array.from(cards.querySelectorAll("[data-category-link] img"),img=>[img.closest("[data-category-link]").dataset.categoryLink,img.getAttribute("src")]));cards.replaceChildren();for(const c of categories){const link=document.createElement("a");link.className="front-category-card";link.href="?categorie="+encodeURIComponent(c.slug)+"#products";link.dataset.categoryLink=c.slug;
+ if(cards){const originalImages=new Map(Array.from(cards.querySelectorAll("[data-category-link] img"),img=>[img.closest("[data-category-link]").dataset.categoryLink,img.getAttribute("src")]));cards.replaceChildren();for(const c of categories){const link=document.createElement("a");link.className="front-category-card";link.href="?categorie="+encodeURIComponent(c.slug)+"#products";link.dataset.categoryLink=c.slug;
  const fallback=()=>{const visual=document.createElement("span");visual.textContent=categoryIcon(c.slug);visual.setAttribute("aria-hidden","true");visual.style.cssText="display:grid;place-items:center;width:100%;aspect-ratio:1.45;background:#fff0df;border-radius:13px;font-size:52px";return visual;};
  const imageUrl=c.image_url||originalImages.get(c.slug);
  if(imageUrl&&/^https:\/\//i.test(imageUrl)){const img=document.createElement("img");img.alt=c.name;img.loading="lazy";img.decoding="async";img.addEventListener("error",()=>img.replaceWith(fallback()),{once:true});link.appendChild(img);img.src=imageUrl;}
  else link.appendChild(fallback());
- const label=document.createElement("span");label.textContent=c.name;link.append(label);const arrow=document.createElement("span");arrow.className="front-category-arrow";arrow.setAttribute("aria-hidden","true");arrow.textContent="›";link.append(arrow);cards.appendChild(link)}if(resellerCard)cards.appendChild(resellerCard)}
+ const label=document.createElement("span");label.textContent=c.name;link.append(label);const arrow=document.createElement("span");arrow.className="front-category-arrow";arrow.setAttribute("aria-hidden","true");arrow.textContent="›";link.append(arrow);cards.appendChild(link)}}
 }
 async function loadDynamicCategories(){
  const {data,error}=await db.from("categories").select("name,slug,image_url").eq("is_active",true).order("sort_order").order("name").abortSignal(AbortSignal.timeout(12000));
