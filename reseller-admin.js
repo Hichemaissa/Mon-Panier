@@ -67,7 +67,7 @@ async function scanPart(file){
   if(!file.type.startsWith("image/")||file.size>25*1024*1024)throw Error("Choisissez une image de moins de 25 Mo.");
   url=URL.createObjectURL(file);const img=new Image();img.src=url;await withTimeout(img.decode(),15000);const canvas=document.createElement("canvas");const scale=Math.min(1,2600/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
   const known=new Set(rows.filter(p=>p.part_type===el("type").value).map(p=>refKey(p.reference)));
-  const refs=new Set();if(window.BarcodeDetector)try{for(const hit of await withTimeout(new BarcodeDetector().detect(canvas),5000)){const value=refKey(hit.rawValue);if(known.has(value))refs.add(value)}}catch(_){}
+  const refs=new Set();try{for(const code of await withTimeout(window.MonPanierVision.readCodes(canvas),15000)){const value=refKey(code);if(known.has(value))refs.add(value);for(const v of extractPartRefs(code))refs.add(v)}}catch(_){}
   let raw="";
   try{
    await withTimeout(loadPartOCR(),20000);
@@ -75,16 +75,17 @@ async function scanPart(file){
    pending.then(w=>{if(abandoned)w.terminate()},()=>{});
    worker=await withTimeout(pending,30000);
    await worker.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1"});
-   for(const mode of ["gray","binary"]){
-    const variant=window.MonPanierVision?.imageVariant(canvas,{mode,target:2200})||canvas;
+   for(const pass of [{mode:"gray",angle:0},{mode:"sharpen",angle:0},{mode:"adaptive",angle:0},{mode:"gray",angle:90},{mode:"gray",angle:270},{mode:"gray",angle:180}]){
+    const base=pass.angle?window.MonPanierVision.rotate(canvas,pass.angle):canvas;
+    const variant=window.MonPanierVision.imageVariant(base,{mode:pass.mode,target:2000});
     const result=await withTimeout(worker.recognize(variant),35000);raw+="\n"+(result.data.text||"");
     for(const v of extractPartRefs(raw))refs.add(v);
     for(const token of raw.toUpperCase().match(/[A-Z0-9][A-Z0-9._/-]{3,39}/g)||[])if(known.has(token))refs.add(token);
-    if(refs.size)break;
+    if([...refs].some(v=>known.has(v))||refs.size===1&&pass.mode!=="gray"&&pass.angle===0)break;
    }
   }catch(e){if(!refs.size)throw e}
   el("scan-raw").textContent=raw.trim();scanCandidates=[...refs];renderScanCandidates();
-  scanMessage(refs.size?"Vérifiez la référence sur l’étiquette avant de l’utiliser. Aucun mouvement de stock n’a encore été enregistré.":"Aucune référence fiable détectée. Reprenez la photo ou saisissez la référence exacte.");
+  scanMessage(refs.size?"Référence(s) détectée(s). Vérifiez le P/N ou FRU sur l’étiquette avant de confirmer. Aucun mouvement enregistré.":"Aucune référence fiable détectée. Reprenez la photo ou saisissez la référence exacte.");
  }catch(e){scanMessage(e.message||"Lecture impossible. Saisissez la référence manuellement.")}
  finally{abandoned=true;if(worker)try{await worker.terminate()}catch(_){}if(url)URL.revokeObjectURL(url);scanBusy=false;el("scan-file").disabled=el("scan-gallery").disabled=false;el("scan-file").value=el("scan-gallery").value=""}
 }
