@@ -589,10 +589,11 @@ main #promoSlider .live-count{bottom:4px;right:16px}
       <span>Accessoires</span><span class="front-category-arrow" aria-hidden="true">›</span>
     </a>
     <a class="front-category-card" href="?categorie=printers#products" data-category-link="printers"><img src="https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=520&auto=format&fit=crop&q=75" alt="Imprimantes" loading="lazy" decoding="async"><span>Imprimantes</span><span class="front-category-arrow" aria-hidden="true">›</span></a>
-    <a class="front-category-card" href="?categorie=resellers#products" data-category-link="resellers"><img src="https://images.unsplash.com/photo-1553413077-190dd305871c?auto=format&fit=crop&w=520&q=75" alt="Espace Revendeur" loading="lazy" decoding="async"><span>Espace Revendeur</span><span class="front-category-arrow" aria-hidden="true">›</span></a>
   </div>
 </section>
+<section class="container" aria-label="Accès professionnel" style="padding-top:14px;padding-bottom:18px"><a class="revendeur-entry" href="#espace-revendeur"><div><small>ESPACE PROFESSIONNEL</small><strong>Espace Revendeur</strong><span>Rechercher les références des batteries, écrans et claviers.</span></div><span class="revendeur-entry-arrow" aria-hidden="true">›</span></a></section>
 <section class="container section products-wrap" id="products">
+  <h2 style="margin:0 0 12px">Boutique · Produits à vendre</h2>
   <div class="section-head"><div><p class="section-sub" id="resultsHint" role="status" aria-atomic="true">Chargement du catalogue…</p></div></div>
   <div class="shop-layout categories-closed" id="shopLayout">
   <div class="shop-main">
@@ -617,8 +618,15 @@ main #promoSlider .live-count{bottom:4px;right:16px}
   </div>
   </div>
 </section>
+<section id="espace-revendeur" class="container revendeur-section" aria-labelledby="revendeur-title">
+  <div class="revendeur-head"><div><small>ESPACE PROFESSIONNEL · RÉFÉRENCES</small><h2 id="revendeur-title">Espace Revendeur</h2><p>Identifiez les pièces des PC portables publiés dans notre boutique. Cet espace technique est indépendant des ventes.</p></div><a href="#products">Retour à la boutique ↑</a></div>
+  <div class="revendeur-search"><label for="revendeur-query">Rechercher un modèle ou une référence de pièce</label><input type="search" id="revendeur-query" maxlength="120" placeholder="Ex. Lenovo T480, batterie, écran, clavier"><div id="revendeur-brands" aria-label="Marques"></div></div>
+  <p id="revendeur-status" role="status" aria-live="polite">Chargement des références…</p><div id="revendeur-grid" class="revendeur-grid"></div>
+</section>
 </main>
 <style>
+.revendeur-entry{display:flex;align-items:center;justify-content:space-between;gap:20px;text-decoration:none;background:linear-gradient(115deg,#fff1e4,#ffe1c5);border:1px solid #efc49f;border-radius:20px;padding:clamp(17px,3vw,29px);color:#412d20}.revendeur-entry div{display:grid;gap:4px}.revendeur-entry small,.revendeur-head small{font-size:11px;letter-spacing:.12em;font-weight:800;color:#a4460a}.revendeur-entry strong{font-size:clamp(20px,3vw,28px)}.revendeur-entry span{font-size:14px}.revendeur-entry .revendeur-entry-arrow{font-size:32px;color:#a4460a}.revendeur-section{padding-top:28px;padding-bottom:40px;scroll-margin-top:120px}.revendeur-head{display:flex;justify-content:space-between;gap:20px;align-items:start;border-top:2px solid #edc6a6;padding-top:24px}.revendeur-head h2{font-size:clamp(24px,4vw,36px);margin:6px 0;color:#332419}.revendeur-head p{max-width:640px;line-height:1.55;color:#6a5040}.revendeur-head a{color:#a4460a;font-weight:700;white-space:nowrap}.revendeur-search{background:#fff4e9;border:1px solid #f0d1b5;border-radius:16px;padding:16px;margin:16px 0}.revendeur-search label{display:block;font-weight:700;margin-bottom:8px}.revendeur-search input{width:100%;box-sizing:border-box;border:1px solid #e2b48d;border-radius:10px;padding:14px;background:white;color:#332419;font-size:16px}.revendeur-search button{border:1px solid #e2b48d;background:white;color:#57341e;border-radius:20px;padding:8px 12px;margin:10px 6px 0 0;cursor:pointer}.revendeur-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:14px}.revendeur-grid .empty{grid-column:1/-1}.revendeur-section [role=status]{color:#6a5040}@media(max-width:600px){.revendeur-head{display:block}.revendeur-head a{display:inline-block;margin-top:5px}.revendeur-grid{grid-template-columns:1fr}}
+
 .shop-footer{background:linear-gradient(135deg,#211c27 0%,#302536 100%);color:#fff;padding:54px 0 24px}
 .shop-footer .footer-main{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(260px,1fr);gap:clamp(28px,6vw,90px);align-items:start}
 .shop-footer .footer-identity p,.shop-footer .footer-contact p{color:#c7bbc9;font-size:14px;line-height:1.8;max-width:450px;margin:20px 0}
@@ -685,10 +693,10 @@ main #promoSlider .live-count{bottom:4px;right:16px}
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script defer src="./home-catalog.js?v=catalog-13"></script>
+<script defer src="./home-catalog.js?v=catalog-14"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="./supabase/config.js"></script>
-<script defer src="./supabase/storefront.js?v=catalog-9"></script>
+<script defer src="./supabase/storefront.js?v=catalog-10"></script>
 <script defer src="./branding.js"></script>
 <script defer src="./product-pages.js"></script>
 <script defer src="./home-promotions.js?v=20261201-speed"></script>
