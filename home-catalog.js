@@ -89,9 +89,10 @@ function computerSpecsHTML(p){
 }
 function laptopGuide(p){
  const t=p.name+" • "+p.specs;
- const cpu=[...new Set((t.match(/\b(?:N\d{4}|B\d{3}|i[3579]-\d{4,5}[a-z]*|A\d-\d{4}[a-z]*)\b/gi)||[]).map(x=>x.toUpperCase()))];
- const screen=t.match(/(?:écran|ecran|ecr)\s*:?\s*(\d{1,2}(?:[.,]\d)?)\s*(?:"|″|pouces?)/i);
- const brand=t.match(/\b(lenovo|acer|asus|samsung|dell|hp|msi|apple)\b/i)?.[0]||"";
+ const hardware=t.split("•").filter(x=>!/^\s*(Modèle PC|Batterie réf|Écran réf|Clavier réf)\s*:/i.test(x)).join(" • ");
+ const cpu=[...new Set((hardware.match(/\b(?:N\d{4}|B\d{3}|i[3579]-\d{4,5}[a-z]*|A\d-\d{4}[a-z]*)\b/gi)||[]).map(x=>x.toUpperCase()))];
+ const screen=hardware.match(/(?:écran|ecran|ecr)\s*:?\s*(\d{1,2}(?:[.,]\d)?)\s*(?:"|″|pouces?)/i);
+ const brand=hardware.match(/\b(lenovo|acer|asus|samsung|dell|hp|msi|apple)\b/i)?.[0]||"";
  const rows=[
  ["Écran",screen?screen[1]+"″"+(/tactile/i.test(t)?" tactile":""):""],
  ["Clavier",t.match(/\b(?:AZERTY|QWERTY|QWERTZ)\b/i)?.[0]],
@@ -101,13 +102,14 @@ function laptopGuide(p){
   const label=row[0]==="Écran"?"[ÉE]cran":row[0];
   const ref=t.match(new RegExp(label+"\\s*(?:FRU|P/N|réf\\.?)\\s*[:#]?\\s*([a-z0-9][a-z0-9.-]{3,30})","i"));
   const explicit=t.split("•").map(v=>v.trim()).find(v=>v.toLowerCase().startsWith(row[0].toLowerCase()+" réf : "));
+  row[2]=Boolean(explicit||ref);
   if(explicit)row[1]=[row[1],explicit.split(/:\s*/).slice(1).join(": ")].filter(Boolean).join(" · ");
   else if(ref)row[1]=[row[1],"Réf. annoncée : "+ref[1]].filter(Boolean).join(" · ");
  }
 
  const model=t.match(/(?:^|[•])\s*Modèle PC\s*:\s*([^•]+)/i)?.[1]?.trim();
  const title=[brand.toUpperCase(),model,cpu.join(" / ")].filter(Boolean).join(" · ")||p.name;
- return {p,title,rows,brand,conflict:cpu.length>1,search:[t,...rows.flat()].join(" ")};
+ return {p,title,rows,brand,conflict:cpu.length>1,search:[t,...rows.flatMap(r=>r.slice(0,2))].join(" ")};
 }
 function publishedPCs(){
  return state.custom.filter(p=>p.publishedListing===true&&p.category==="laptops");
@@ -131,7 +133,7 @@ function renderPartGuides(q){
  <h3 style="margin:6px 0">${safe(title)}</h3>
  <button type="button" class="view-btn" data-action="detail" data-id="${safe(p.id)}" style="width:auto;padding:6px 12px">Voir le PC</button>
  ${conflict?'<p style="color:#963e0a">Références processeur contradictoires. Vérifier le modèle avant commande.</p>':""}
- <dl>${rows.map(([label,value])=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #eee"><dt>${label}</dt><dd style="margin:0;text-align:right;color:${value?"#263752":"#925018"}">${safe(value||"Référence non renseignée")}${value&&!/réf\. annoncée/i.test(value)&&!p.specs.toLowerCase().includes(label.toLowerCase()+" réf : ")?"<br><small>Référence non renseignée</small>":""}</dd></div>`).join("")}</dl>
+ <dl>${rows.map(([label,value,hasRef])=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #eee"><dt>${label}</dt><dd style="margin:0;text-align:right;color:${value?"#263752":"#925018"}">${safe(value||"Référence non renseignée")}${value&&!hasRef?"<br><small>Référence non renseignée</small>":""}</dd></div>`).join("")}</dl>
  </article>`).join("");
  grid.innerHTML=html;
 }
