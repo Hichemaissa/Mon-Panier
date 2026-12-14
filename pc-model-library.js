@@ -56,23 +56,30 @@
   }
  }
  const nameKey=s=>String(s||"").normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g,"");
+ function matchScannedRow(row,index){
+  const brand=nameKey(row.brand),model=nameKey(row.model),ref=nameKey(row.reference),full=nameKey(fullName(row));
+  const sameBrand=index.filter(r=>nameKey(r.brand)===brand);
+  const exact=sameBrand.filter(r=>ref&&nameKey(r.reference)===ref);
+  if(exact.length)return exact;
+  return sameBrand.filter(r=>nameKey(r.model)===model||nameKey(fullName(r))===full||nameKey(r.reference)===model);
+ }
  async function choose(row){
-  const id=++version;clearTimeout(timer);search.value=fullName(row);results.replaceChildren();show(row);
-  status.textContent="Recherche des pièces compatibles…";
-  if(row.reference_kind!=="recognized_name"){status.textContent="Modèle sélectionné.";return}
+  const id=++version;clearTimeout(timer);search.value=fullName(row);results.replaceChildren();details.hidden=true;
+  status.textContent="Recherche des pièces dans la bibliothèque PC…";
+  if(row.reference_kind!=="recognized_name"){show(row);status.textContent="Modèle sélectionné depuis la bibliothèque.";return}
   try{
    const index=await catalogIndex();if(id!==version)return;
-   const brand=nameKey(row.brand),model=nameKey(row.model),reference=nameKey(row.reference);
-   const matches=index.filter(r=>nameKey(r.brand)===brand&&(nameKey(r.reference)===reference||nameKey(r.model)===model||nameKey(fullName(r))===nameKey(fullName(row))));
+   const matches=matchScannedRow(row,index);
    const series=matches.filter(r=>r.reference_kind==="series");
    if(series.length===1){show(series[0]);status.textContent="Série retrouvée — vérifiez les variantes.";return}
-   if(matches.length===1&&nameKey(matches[0].reference)===reference){show(matches[0]);status.textContent="Référence retrouvée.";return}
+   if(matches.length===1&&nameKey(matches[0].reference)===nameKey(row.reference)){show(matches[0]);status.textContent="Référence retrouvée.";return}
    if(matches.length){
-    status.textContent="Modèle reconnu. Sélectionnez la configuration exacte pour afficher les pièces.";
+    show(row);
+    status.textContent="Modèle reconnu. Confirmez la configuration pour afficher les pièces.";
     for(const match of matches){const li=document.createElement("li"),b=document.createElement("button");b.type="button";b.textContent=fullName(match)+" — "+match.reference;b.onclick=()=>choose(match);li.append(b);results.append(li)}return;
    }
-   status.textContent="Nom reconnu, mais aucune fiche de pièces correspondante dans la bibliothèque.";
-  }catch(e){if(id===version)status.textContent="Bibliothèque indisponible. Réessayez."}
+   show(row);status.textContent="Nom reconnu, mais aucune fiche de pièces correspondante dans la bibliothèque.";
+  }catch(e){if(id===version){show(row);status.textContent="Bibliothèque indisponible. Réessayez."}}
  }
  async function run(term,id){
   try{
@@ -101,5 +108,5 @@
  search.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();schedule(true)}});
  panel.querySelector("[data-search]").onclick=()=>schedule(true);
  panel.querySelector("[data-clear]").onclick=()=>{search.value="";schedule();search.focus()};
- window.MonPanierPCModels={exact,show,fullName,resolveOCR,catalogIndex};
+ window.MonPanierPCModels={exact,show,fullName,resolveOCR,catalogIndex,acceptScan:choose};
 })();
