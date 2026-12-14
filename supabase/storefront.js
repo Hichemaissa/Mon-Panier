@@ -39,7 +39,7 @@ function renderCategoryLinks(categories){
  const cards=document.querySelector(".front-category-grid");
  if(cards){const originalImages=new Map(Array.from(cards.querySelectorAll("[data-category-link] img"),img=>[img.closest("[data-category-link]").dataset.categoryLink,img.getAttribute("src")]));cards.replaceChildren();for(const c of categories){const link=document.createElement("a");link.className="front-category-card";link.href="?categorie="+encodeURIComponent(c.slug)+"#products";link.dataset.categoryLink=c.slug;
  const fallback=()=>{const visual=document.createElement("span");visual.textContent=categoryIcon(c.slug);visual.setAttribute("aria-hidden","true");visual.style.cssText="display:grid;place-items:center;width:100%;aspect-ratio:1.45;background:#fff0df;border-radius:13px;font-size:52px";return visual;};
- const imageUrl=c.image_url||originalImages.get(c.slug);
+ const imageUrl=c.image_url||originalImages.get(c.slug)||(c.slug==="espace-revendeur"?originalImages.get("resellers"):null);
  if(imageUrl&&/^https:\/\//i.test(imageUrl)){const img=document.createElement("img");img.alt=c.name;img.loading="lazy";img.decoding="async";img.addEventListener("error",()=>img.replaceWith(fallback()),{once:true});link.appendChild(img);img.src=imageUrl;}
  else link.appendChild(fallback());
  const label=document.createElement("span");label.textContent=c.name;link.append(label);const arrow=document.createElement("span");arrow.className="front-category-arrow";arrow.setAttribute("aria-hidden","true");arrow.textContent="›";link.append(arrow);cards.appendChild(link)}}
@@ -49,7 +49,8 @@ async function loadDynamicCategories(){
  if(error){console.warn("Catégories non activées",error.message);return}
  const categories=(data||[]).filter(c=>c.slug&&c.name);
  categories.forEach(c=>{categoryNames[c.slug]=c.name});
- if(state.cat!=="all"&&!categories.some(c=>c.slug===state.cat))state.cat="all";
+ state.cat=canonicalCategory(state.cat);
+ if(state.cat!=="all"&&state.cat!=="espace-revendeur"&&!categories.some(c=>c.slug===state.cat))state.cat="all";
  renderCategoryLinks(categories);
  return new Set(categories.map(c=>c.slug));
 }

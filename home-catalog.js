@@ -18,9 +18,10 @@ function read(key,fallback){try{const v=JSON.parse(localStorage.getItem(key));re
 function write(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
 const requestedCategoryParams=new URLSearchParams(location.search);
 const requestedCategory=requestedCategoryParams.get("categorie");
-const initialCategory=requestedCategory&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(requestedCategory)?requestedCategory:"all";
+const canonicalCategory=value=>value==="resellers"?"espace-revendeur":value;
+const initialCategory=requestedCategory&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(requestedCategory)?canonicalCategory(requestedCategory):"all";
 const state={cat:initialCategory,sort:"default",query:(requestedCategoryParams.get("q")||"").slice(0,120),inStockOnly:false,catalogStatus:"loading",favoritesOnly:false,cart:read("monpanier-cart",{}),favorites:new Set(read("monpanier-likes",[])),phone:read("monpanier-phone","213560283892"),custom:read("monpanier-custom",[])};
-const categoryNames={laptops:"PC portables",desktops:"PC de bureau",screens:"Écrans",accessories:"Accessoires",printers:"Imprimantes",resellers:"Espace Revendeur"};
+const categoryNames={laptops:"PC portables",desktops:"PC de bureau",screens:"Écrans",accessories:"Accessoires",printers:"Imprimantes",resellers:"Espace Revendeur","espace-revendeur":"Espace Revendeur"};
 // Fixed sample catalog remains available if the live API returns partial results.
 const CATEGORY_SAMPLES=STARTER_PRODUCTS.map(p=>({...p}));
 const SHOP_LAPTOPS=[
@@ -132,7 +133,7 @@ function renderPartGuides(q){
  <article style="min-width:0;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:18px;background:white;color:var(--ink);padding:18px;line-height:1.5">
  <img src="${safe(p.image_url||'./images/generic-laptop.svg')}" loading="lazy" alt="" style="width:100%;height:145px;object-fit:contain;display:block;margin-bottom:12px"><strong style="color:#9a4100;font-size:12px">PIÈCES DU PC · FICHE TECHNIQUE</strong>
  <h3 style="margin:6px 0">${safe(title)}</h3>
- <button type="button" class="view-btn" data-action="detail" data-id="${safe(p.id)}" style="width:auto;padding:6px 12px">Voir le PC</button>
+
  ${conflict?'<p style="color:#963e0a">Références processeur contradictoires. Vérifier le modèle avant commande.</p>':""}
  <dl>${rows.map(([label,value,hasRef])=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #eee"><dt>${label}</dt><dd style="margin:0;text-align:right;color:${value?"#263752":"#925018"}">${safe(value||"Référence non renseignée")}${value&&!hasRef?"<br><small>Référence non renseignée</small>":""}</dd></div>`).join("")}</dl>
  </article>`).join("");
@@ -185,10 +186,11 @@ function updateCatalogURL(){
 function renderProducts(){
  syncPartSearch();
  const q=state.query.trim().toLowerCase();
- const partsView=["espace-revendeur","resellers"].includes(state.cat);
+ const partsView=canonicalCategory(state.cat)==="espace-revendeur";
+ document.body.classList.toggle("revendeur-view",partsView);
  $("#inStockOnly").closest("label").hidden=partsView;
  $("#sortSelect").hidden=partsView;
- let arr=allProducts().filter(p=>(state.cat==="all"||p.category===state.cat)
+ let arr=partsView?[]:allProducts().filter(p=>canonicalCategory(p.category)!=="espace-revendeur"&&(state.cat==="all"||p.category===state.cat)
   &&(!state.favoritesOnly||state.favorites.has(p.id))
   &&(!state.inStockOnly||Number(p.stock)>0)
   &&matchesCatalogQuery(q,[p.name,p.specs,categoryNames[p.category]||p.category].join(" ")));
@@ -197,9 +199,9 @@ function renderProducts(){
  if(state.sort==="high")arr.sort((a,b)=>(b.price??-Infinity)-(a.price??-Infinity));
  if(state.sort==="name")arr.sort((a,b)=>a.name.localeCompare(b.name));
  $("#resultsHint").textContent=`${categoryNames[state.cat]||"Tous les produits"} · ${arr.length} ${arr.length===1?"produit":"produits"} — ${state.favoritesOnly?"Favoris uniquement":"Prix indicatifs"}`;
- $$(".filter,.side-filter").forEach(b=>b.classList.toggle("active",b.dataset.category===state.cat));
+ $$(".filter,.side-filter").forEach(b=>b.classList.toggle("active",canonicalCategory(b.dataset.category)===state.cat));
  document.querySelectorAll(".front-category-card").forEach(button=>{
-  const current=button.dataset.categoryLink===state.cat;
+  const current=canonicalCategory(button.dataset.categoryLink)===state.cat;
   button.classList.toggle("active",current);
   if(current)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");
  });
@@ -212,18 +214,19 @@ function renderProducts(){
   updateBadges();
   return;
  }
+ if(partsView){renderPartGuides(q);updateBadges();return;}
  $("#productsGrid").innerHTML=arr.length?arr.map(p=>`<article class="product" data-mp-product="${safe(p.id)}" tabindex="0" role="link" aria-label="Voir le produit ${safe(p.name)}">
  <div class="product-art" data-action="detail" data-id="${p.id}" style="--glow:${p.glow||"#ffe3c2"}"><span class="tag ${p.oldPrice?"sale":""}">${safe(p.badge||"Nouveau")}</span><button class="heart ${state.favorites.has(p.id)?"active":""}" data-action="like" data-id="${p.id}" aria-label="Ajouter aux favoris">${state.favorites.has(p.id)?"♥":"♡"}</button>${art(p)}</div>
  <div class="product-content"><div class="product-category">${safe(categoryNames[p.category]||"Produits")}</div><h3 class="product-name">${safe(p.name)}</h3><div class="product-specs">${safe(readComputerSpecs(p).description)}</div>${computerSpecsHTML(p)}
  ${p.publishedListing?'<span class="stock-status'+(Number(p.stock)>0?' is-available':'')+'">'+(Number(p.stock)>0?'En stock':'Rupture de stock')+'</span>':''}
  <div class="price-wrap"><span class="price">${priceHTML(p)}</span>${p.oldPrice?`<span class="old-price">${fmt(p.oldPrice)}</span>`:""}</div>
  <div class="product-actions"><button class="add-btn" data-action="requestWhatsApp" data-id="${p.id}">Demander sur WhatsApp</button><button class="view-btn" data-action="detail" data-id="${p.id}" aria-label="Détails du produit">↗</button></div></div></article>`).join(""):`<div class="empty"><h3>Aucun produit trouvé 🔍</h3><p>Essayez une autre recherche ou catégorie.</p><button class="btn btn-light" data-action="reset">Tous les produits</button></div>`;
- if(partsView)renderPartGuides(q);
  updateBadges();
 }
 function updateBadges(){$("#cartCount").textContent=Object.values(state.cart).reduce((a,n)=>a+n,0);$("#favCount").textContent=state.favorites.size}
 function toast(message){const t=$("#toast");t.textContent=message;t.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.remove("show"),2900)}
 function setCategory(cat){
+ cat=canonicalCategory(cat);
  if(cat!=="all"&&!Object.prototype.hasOwnProperty.call(categoryNames,cat))return;
  state.cat=cat;state.favoritesOnly=false;
  // Switching sections must not inherit a search that silently hides all products.

@@ -528,7 +528,7 @@ main #promoSlider .live-count{bottom:4px;right:16px}
       <button class="side-filter" data-category="desktops"><img class="side-photo" src="https://images.unsplash.com/photo-1660855551570-dd44e0ab800c?auto=format&fit=crop&w=120&h=120&q=70" alt="" loading="lazy" decoding="async">PC de bureau</button>
       <button class="side-filter" data-category="screens"><img class="side-photo" src="https://images.unsplash.com/photo-1708200216314-455e3487392a?auto=format&fit=crop&w=120&h=120&q=70" alt="" loading="lazy" decoding="async">Écrans</button>
       <button class="side-filter" data-category="accessories"><img class="side-photo" src="https://images.unsplash.com/photo-1752867494500-9ea9322f58c9?auto=format&fit=crop&w=120&h=120&q=70" alt="" loading="lazy" decoding="async">Accessoires</button>
-      <button class="side-filter" data-category="resellers"><img class="side-photo" src="https://images.unsplash.com/photo-1553413077-190dd305871c?auto=format&fit=crop&w=520&q=75" alt="" loading="lazy" decoding="async">Espace Revendeur</button>
+      <button class="side-filter" data-category="espace-revendeur"><img class="side-photo" src="https://images.unsplash.com/photo-1553413077-190dd305871c?auto=format&fit=crop&w=520&q=75" alt="" loading="lazy" decoding="async">Espace Revendeur</button>
     </div>
   </aside>
   </div>
@@ -589,7 +589,7 @@ main #promoSlider .live-count{bottom:4px;right:16px}
       <span>Accessoires</span><span class="front-category-arrow" aria-hidden="true">›</span>
     </a>
     <a class="front-category-card" href="?categorie=printers#products" data-category-link="printers"><img src="https://images.unsplash.com/photo-1612815154858-60aa4c59eaa6?w=520&auto=format&fit=crop&q=75" alt="Imprimantes" loading="lazy" decoding="async"><span>Imprimantes</span><span class="front-category-arrow" aria-hidden="true">›</span></a>
-    <a class="front-category-card" href="?categorie=resellers#products" data-category-link="resellers"><img src="https://images.unsplash.com/photo-1553413077-190dd305871c?auto=format&fit=crop&w=520&q=75" alt="Espace Revendeur" loading="lazy" decoding="async"><span>Espace Revendeur</span><span class="front-category-arrow" aria-hidden="true">›</span></a>
+    <a class="front-category-card" href="?categorie=espace-revendeur#products" data-category-link="espace-revendeur"><img src="https://images.unsplash.com/photo-1553413077-190dd305871c?auto=format&fit=crop&w=520&q=75" alt="Espace Revendeur" loading="lazy" decoding="async"><span>Espace Revendeur</span><span class="front-category-arrow" aria-hidden="true">›</span></a>
   </div>
 </section>
 <section class="container section products-wrap" id="products">
@@ -606,7 +606,7 @@ main #promoSlider .live-count{bottom:4px;right:16px}
       <button class="filter" data-category="laptops">💻 PC portables</button>
       <button class="filter" data-category="desktops">🖥️ PC de bureau</button>
       <button class="filter" data-category="screens">🖥️ Écrans</button>
-      <button class="filter" data-category="accessories">🎧 Accessoires</button><button class="filter" data-category="printers">🖨️ Imprimantes</button><button class="filter" data-category="resellers">Espace Revendeur</button>
+      <button class="filter" data-category="accessories">🎧 Accessoires</button><button class="filter" data-category="printers">🖨️ Imprimantes</button><button class="filter" data-category="espace-revendeur">Espace Revendeur</button>
     </div>
     <select class="sort" id="sortSelect" aria-label="Trier les produits">
       <option value="default">Trier : sélection</option><option value="low">Prix croissant</option><option value="high">Prix décroissant</option><option value="name">Nom : A à Z</option>
@@ -685,10 +685,11 @@ main #promoSlider .live-count{bottom:4px;right:16px}
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script defer src="./home-catalog.js?v=catalog-13"></script>
+<style>body.revendeur-view #promotions{display:none!important}body.revendeur-view .catalog-toolbar .catalog-search,body.revendeur-view .catalog-toolbar .catalog-stock,body.revendeur-view #sortSelect{display:none!important}</style>
+<script defer src="./home-catalog.js?v=catalog-15"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="./supabase/config.js"></script>
-<script defer src="./supabase/storefront.js?v=catalog-9"></script>
+<script defer src="./supabase/storefront.js?v=catalog-12"></script>
 <script defer src="./branding.js"></script>
 <script defer src="./product-pages.js"></script>
 <script defer src="./home-promotions.js?v=20261201-speed"></script>
