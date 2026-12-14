@@ -46,6 +46,24 @@
    specs.append(dt,dd);
   }
   details.append(specs);
+  const form=document.createElement("form");
+  form.innerHTML='<h3>Ajouter les pièces au stock</h3><p>Cochez uniquement les pièces présentes. Confirmez la référence fabricant exacte sur chaque pièce, puis indiquez le prix public et la quantité. Le prix saisi remplace le prix public existant de la même référence.</p><div data-batch-rows></div><p data-batch-total></p><button class="primary" type="submit">Enregistrer les pièces sélectionnées</button><p role="status" data-batch-status></p>';
+  const rows=form.querySelector("[data-batch-rows]");
+  for(const [key,type] of [["screen","Dalle"],["keyboard","Clavier"],["battery","Batterie"],["carcasse","Carcasse"]]){
+   const box=document.createElement("fieldset");box.style.cssText="border:1px solid #edc6a6;border-radius:10px;margin:10px 0;padding:12px";
+   box.innerHTML='<legend><label style="display:flex;align-items:center"><input type="checkbox" style="width:auto" data-selected> '+type+'</label></legend><p data-spec></p><div class="fields"><label>Référence fabricant<input data-ref maxlength="150" placeholder="P/N ou FRU exact"></label><label>Quantité<input data-qty type="number" min="1" max="1000000" step="1" value="1"></label><label>Prix unitaire (DA)<input data-price type="number" min="0" max="9999999999.99" step=".01"></label></div>';
+   box.dataset.type=type;box.querySelector("[data-spec]").textContent=row[key]||"À vérifier sur la pièce";rows.append(box);
+   const check=box.querySelector("[data-selected]");
+   const fields=box.querySelectorAll("input:not([data-selected])");
+   const sync=()=>fields.forEach(x=>{x.disabled=!check.checked;x.required=check.checked});
+   check.onchange=sync;sync();
+  }
+  const getItems=()=>Array.from(rows.children).filter(b=>b.querySelector("[data-selected]").checked).map(b=>({part_type:b.dataset.type,name:b.dataset.type+" "+fullName(row),reference:b.querySelector("[data-ref]").value.trim(),compatible_models:fullName(row),quantity:Number(b.querySelector("[data-qty]").value),price_dzd:b.querySelector("[data-price]").value===""?null:Number(b.querySelector("[data-price]").value),description:b.querySelector("[data-spec]").textContent}));
+  const total=()=>{const items=getItems();form.querySelector("[data-batch-total]").textContent="Total : "+items.reduce((a,p)=>a+p.quantity,0)+" pièce(s) · "+new Intl.NumberFormat("fr-DZ").format(items.reduce((a,p)=>a+p.quantity*(p.price_dzd||0),0))+" DA (valeur de vente)";};
+  form.addEventListener("input",total);form.addEventListener("change",total);total();
+  let saving=false;
+  form.onsubmit=async e=>{e.preventDefault();if(saving)return;const items=getItems(),msg=form.querySelector("[data-batch-status]"),button=form.querySelector("button[type=submit]");if(!items.length||items.some(p=>!p.reference||p.price_dzd===null||!Number.isInteger(p.quantity)||p.quantity<1)){msg.textContent="Sélectionnez et complétez les pièces.";return}if(!confirm("Ajouter ces pièces au stock et publier leurs prix ?"))return;saving=true;button.disabled=true;try{const {data,error}=await db.rpc("add_reseller_batch",{p_items:items});if(error||data!==items.length)throw error||Error("Enregistrement non confirmé");msg.textContent=data+" type(s) de pièces enregistré(s) et publié(s).";for(const b of rows.children){const c=b.querySelector("[data-selected]");c.checked=false;c.onchange()}total();await window.MonPanierResellerAdmin?.load()}catch(err){msg.textContent=err.message||"Enregistrement impossible. Vérifiez le stock avant de réessayer."}finally{saving=false;button.disabled=false}};
+  details.append(form);
   if(/^https:\/\//i.test(row.source)){
    const link=document.createElement("a");link.href=row.source;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Consulter la fiche source";details.append(link);
   }else if(row.source){
