@@ -66,7 +66,7 @@
    const rows=data||[];
    status.textContent=rows.length?rows.length+" résultat(s)"+(rows.length===25?" — affinez la recherche si nécessaire.":"."):"Aucun modèle trouvé. Vérifiez la référence ou essayez un nom de série.";
    const exactRows=rows.filter(row=>normalize(row.reference)===normalize(term));
-   if(exactRows.length===1)show(exactRows[0]);
+   if(exactRows.length===1){choose(exactRows[0]);return}
    for(const row of rows){
     const item=document.createElement("li"),button=document.createElement("button");
     button.type="button";button.textContent=fullName(row)+" · "+(row.reference_kind==="series"?"Série":"Configuration");
