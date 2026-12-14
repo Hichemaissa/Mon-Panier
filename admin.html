@@ -33,7 +33,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <div class="grid"><div class="stat"><span>Produits actifs</span><strong id="count-products">—</strong></div><details class="stat" id="low-stock-details"><summary style="cursor:pointer"><span>Stock faible (1–3)</span><strong id="count-low">—</strong><small>Voir les produits</small></summary><div id="low-stock-list" style="margin-top:12px">Chargement…</div></details><details class="stat" id="out-stock-details"><summary style="cursor:pointer"><span>Rupture de stock</span><strong id="count-out">—</strong><small>Voir les produits</small></summary><div id="out-stock-list" style="margin-top:12px">Chargement…</div></details><div class="stat"><span>Commandes</span><strong id="count-orders">—</strong></div><div class="stat"><span>Montant annuel livré</span><strong id="count-total">—</strong></div></div>
 <div class="flex tabs"><button class="on" data-tab="products">Produits et stock</button><button data-tab="reseller">Espace Revendeur</button><button data-tab="categories">Catégories</button><button data-tab="stock">Stock</button><button data-tab="orders">Commandes</button><button data-tab="settings">Paramètres</button></div>
 <div id="view-products"><div class="panel"><div class="flex between"><h2>Catalogue</h2><button class="primary" id="add">+ Nouveau produit</button><button id="seed-suggestions" type="button" title="Ajouter 2 exemples par catégorie avec prix indicatifs, en brouillon">+ 8 produits suggérés</button></div><div class="flex search-controls"><label>Rechercher<input id="product-search" type="search" placeholder="Nom, catégorie, caractéristiques"></label><label>Catégorie<select id="product-filter"><option value="all">Toutes</option><option value="laptops">PC portables</option><option value="desktops">PC de bureau</option><option value="screens">Écrans</option><option value="accessories">Accessoires</option></select></label></div><div class="scroll"><table><thead><tr><th>Nom</th><th>Catégorie</th><th>Prix</th><th>Stock</th><th>Visible</th><th>Actions</th></tr></thead><tbody id="product-list"></tbody></table></div></div>
-<div class="panel hidden" id="editor"><h2 id="editor-title">Nouveau produit</h2><form id="product-form"><input id="p-id" type="hidden"><div class="fields"><label>Nom<input id="p-name" required maxlength="120"></label><label>Catégorie<select id="p-category"><option value="laptops">PC portables</option><option value="desktops">PC de bureau</option><option value="screens">Écrans</option><option value="accessories">Accessoires</option></select></label><label>Prix (DA)<input id="p-price" required type="number" min="0" step="0.01"></label><label>Ancien prix (DA)<input id="p-old" type="number" min="0" step="0.01"></label><label>Stock<input id="p-stock" type="number" min="0" step="1" required value="0"></label><label>Badge<input id="p-badge" maxlength="60"></label><label style="grid-column:1/-1">Description / caractéristiques<input id="p-specs" maxlength="500"></label><fieldset id="computer-fields" hidden style="grid-column:1/-1;border:1px solid #eed6c0;border-radius:12px;padding:12px;margin:0;min-width:0"><legend>Configuration du PC</legend><div class="fields"><label>Génération du processeur<input id="p-generation" maxlength="60" placeholder="Ex. 12e génération"></label><label>RAM<input id="p-ram" maxlength="60" placeholder="Ex. 16 Go DDR4"></label><label>Stockage<input id="p-storage" maxlength="100" placeholder="Ex. SSD 512 Go"></label><div><label for="p-pc-ref">Référence modèle PC</label><input id="p-pc-ref" maxlength="65" placeholder="Modèle / MTM, sans S/N"><small style="display:block">Référence du produit vendu (facultative). Pour identifier un modèle, utilisez Espace références PC.</small></div><label>Batterie réf<input id="p-battery" maxlength="65" placeholder="Référence sur la pièce"></label><label>Écran réf<input id="p-screen" maxlength="65" placeholder="Référence sur la pièce"></label><label>Clavier réf<input id="p-keyboard" maxlength="65" placeholder="Référence sur la pièce"></label></div></fieldset><label>Adresse image HTTPS<input id="p-image" type="url"></label><label>Ou image principale<input id="p-upload" type="file" accept="image/jpeg,image/png,image/webp"></label><label>Publier<select id="p-active"><option value="true">Oui</option><option value="false">Non</option></select></label></div>
+<div class="panel hidden" id="editor"><h2 id="editor-title">Nouveau produit</h2><form id="product-form"><input id="p-id" type="hidden"><div class="fields"><label>Nom<input id="p-name" required maxlength="120"></label><label>Catégorie<select id="p-category"><option value="laptops">PC portables</option><option value="desktops">PC de bureau</option><option value="screens">Écrans</option><option value="accessories">Accessoires</option></select></label><label>Prix (DA)<input id="p-price" required type="number" min="0" step="0.01"></label><label>Ancien prix (DA)<input id="p-old" type="number" min="0" step="0.01"></label><label>Stock<input id="p-stock" type="number" min="0" step="1" required value="0"></label><label>Badge<input id="p-badge" maxlength="60"></label><label style="grid-column:1/-1">Description / caractéristiques<input id="p-specs" maxlength="500"></label><fieldset id="computer-fields" hidden style="grid-column:1/-1;border:1px solid #eed6c0;border-radius:12px;padding:12px;margin:0;min-width:0"><legend>Configuration du PC</legend><div class="fields"><label>Génération du processeur<input id="p-generation" maxlength="60" placeholder="Ex. 12e génération"></label><label>RAM<input id="p-ram" maxlength="60" placeholder="Ex. 16 Go DDR4"></label><label>Stockage<input id="p-storage" maxlength="100" placeholder="Ex. SSD 512 Go"></label><div><label for="p-pc-ref">Référence modèle PC</label><input id="p-pc-ref" maxlength="65" placeholder="Modèle / MTM, sans S/N"><small style="display:block">Saisissez la référence exacte : les types de pièces documentés se remplissent automatiquement.</small></div><label>Batterie réf<input id="p-battery" maxlength="250" placeholder="Référence sur la pièce"></label><label>Écran réf<input id="p-screen" maxlength="250" placeholder="Référence sur la pièce"></label><label>Clavier réf<input id="p-keyboard" maxlength="250" placeholder="Référence sur la pièce"></label></div></fieldset><label>Adresse image HTTPS<input id="p-image" type="url"></label><label>Ou image principale<input id="p-upload" type="file" accept="image/jpeg,image/png,image/webp"></label><label>Publier<select id="p-active"><option value="true">Oui</option><option value="false">Non</option></select></label></div>
 <div class="warning hidden" id="gallery-notice">Pour activer les albums de photos, exécutez <code>supabase/migration-product-gallery.sql</code> dans Supabase SQL Editor. Les autres fonctions du catalogue continuent de marcher.</div>
 <div class="fields">
 <label>Autres photos du même produit (2 à 12) <input id="p-gallery-upload" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
@@ -252,7 +252,33 @@ function autofillPcParts(){
  pcPartNotice.textContent=messages.join(" ");
 }
 for(const [selector] of pcPartFields)$(selector).addEventListener("input",()=>automaticPartValues.delete(selector));
-$("#p-pc-ref").addEventListener("input",autofillPcParts);
+let pcLookupVersion=0,pcLookupTimer;
+async function lookupLibraryParts(ref,version){
+ try{
+  const matches=await window.MonPanierPCModels?.exact([ref])||[];
+  if(version!==pcLookupVersion||normalizePcModel($("#p-pc-ref").value)!==ref)return;
+  if(matches.length!==1){if(!factoryPartsByModel.has(ref))pcPartNotice.textContent="Référence exacte non trouvée dans la bibliothèque. Vérifiez le modèle.";return}
+  const row=matches[0].row,series=row.reference_kind==="series";
+  const missing=[],conflicts=[];
+  for(const [selector,key,label] of pcPartFields){
+   const field=$(selector),previous=automaticPartValues.get(selector);
+   if(!row[key]){if(!field.value.trim())missing.push(label);continue}
+   if(field.value.trim()&&field.value!==previous){conflicts.push(label);continue}
+   const value=(series?"Options série : ":"Origine : ")+row[key];
+   field.value=value;automaticPartValues.set(selector,value);
+  }
+  showFactoryPartsSource(row);
+  pcPartNotice.textContent=(series?"Options de la série, compatibilité exacte à vérifier. ":"Configuration d’origine identifiée. Les références FRU restent à vérifier si non précisées. ")+(missing.length?"Non documenté : "+missing.join(", ")+". ":"")+(conflicts.length?"Valeurs saisies conservées : "+conflicts.join(", ")+".":"");
+ }catch(e){if(version===pcLookupVersion)pcPartNotice.textContent="Bibliothèque indisponible. Réessayez."}
+}
+function lookupPcParts(){
+ const version=++pcLookupVersion;clearTimeout(pcLookupTimer);autofillPcParts();
+ const ref=normalizePcModel($("#p-pc-ref").value);
+ if(ref.length<3)return;
+ pcLookupTimer=setTimeout(()=>lookupLibraryParts(ref,version),300);
+}
+$("#p-pc-ref").addEventListener("input",lookupPcParts);
+$("#product-form").addEventListener("reset",()=>{++pcLookupVersion;clearTimeout(pcLookupTimer)});
 $("#product-form").addEventListener("reset",()=>{
  automaticPartValues.clear();
  pcPartNotice.textContent="";
@@ -275,7 +301,7 @@ $("#p-pc-ref").value=pc.pcRef||"";
 $("#p-battery").value=pc.battery||"";
 $("#p-screen").value=pc.screen||"";
 $("#p-keyboard").value=pc.keyboard||"";
-if(isComputerCategory($("#p-category").value))autofillPcParts();
+if(isComputerCategory($("#p-category").value))lookupPcParts();
 $("#p-specs").value=pc.description;
 $("#p-generation").value=pc.generation;
 $("#p-ram").value=pc.ram;
@@ -488,5 +514,5 @@ $("#category-form").onsubmit=async e=>{
 };
 
 start().catch(e=>notify(e.message,true));
-</script><script src="./acer/models.js"></script><script src="./pc-model-library.js?v=6"></script><script src="./pc-vision-engine.js?v=2"></script><script src="./pc-scan.js?v=11"></script><script src="./branding.js"></script><script src="./reseller-admin.js?v=5"></script>
+</script><script src="./acer/models.js"></script><script src="./pc-model-library.js?v=7"></script><script src="./pc-vision-engine.js?v=2"></script><script src="./pc-scan.js?v=11"></script><script src="./branding.js"></script><script src="./reseller-admin.js?v=5"></script>
 </body></html>
