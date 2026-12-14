@@ -157,6 +157,52 @@ function buildProductSpecs(category){
  const values=[["Génération","#p-generation"],["RAM","#p-ram"],["Stockage","#p-storage"],["Modèle PC","#p-pc-ref"],["Batterie réf","#p-battery"],["Écran réf","#p-screen"],["Clavier réf","#p-keyboard"]].map(([label,selector])=>[label,$(selector).value.trim().replace(/•/g,"/")]).filter(([,value])=>value);
  return [description,...values.map(([label,value])=>label+" : "+value)].filter(Boolean).join(" • ");
 }
+const pcPartFields=[
+ ["#p-screen","screen","Écran"],
+ ["#p-keyboard","keyboard","Clavier"],
+ ["#p-battery","battery","Batterie"]
+];
+const pcPartNotice=document.createElement("small");
+pcPartNotice.setAttribute("role","status");
+pcPartNotice.style.cssText="display:block;grid-column:1/-1";
+$("#computer-fields .fields").append(pcPartNotice);
+const automaticPartValues=new Map();
+const normalizePcModel=value=>String(value??"").normalize("NFKC").trim().toUpperCase().replace(/[‐‑‒–—−]/g,"-");
+
+function autofillPcParts(){
+ const ref=normalizePcModel($("#p-pc-ref").value);
+ const configurationCode=/^(?:[A-Z0-9]{8,}|[A-Z0-9]{2,}(?:-[A-Z0-9]+)+)$/.test(ref)&&/[A-Z]/.test(ref)&&/\d/.test(ref);
+ const knownParts=configurationCode?store.products
+  .filter(product=>product.id!==$("#p-id").value)
+  .map(readComputerSpecs)
+  .filter(specs=>normalizePcModel(specs.pcRef)===ref):[];
+ const missing=[];
+ const conflicts=[];
+ for(const [selector,key,label] of pcPartFields){
+  const field=$(selector);
+  const saved=new Map(knownParts.map(specs=>String(specs[key]??"").trim()).filter(Boolean).map(value=>[value.toUpperCase(),value]));
+  const previous=automaticPartValues.get(selector);
+  if(previous&&field.value===previous)field.value="";
+  automaticPartValues.delete(selector);
+  if(field.value.trim())continue;
+  if(saved.size===1){
+   field.value=saved.values().next().value;
+   automaticPartValues.set(selector,field.value);
+  }else if(saved.size>1)conflicts.push(label);
+  else missing.push(label);
+ }
+ if(!configurationCode){pcPartNotice.textContent="";return}
+ const messages=[];
+ if(missing.length)messages.push("Référence de pièce non renseignée pour ce modèle : "+missing.join(", ")+".");
+ if(conflicts.length)messages.push("Plusieurs références enregistrées : "+conflicts.join(", ")+". Vérifiez l’étiquette de la pièce.");
+ pcPartNotice.textContent=messages.join(" ");
+}
+for(const [selector] of pcPartFields)$(selector).addEventListener("input",()=>automaticPartValues.delete(selector));
+$("#p-pc-ref").addEventListener("input",autofillPcParts);
+$("#product-form").addEventListener("reset",()=>{
+ automaticPartValues.clear();
+ pcPartNotice.textContent="";
+});
 $("#p-category").addEventListener("change",syncComputerFields);
 syncComputerFields();
 function edit(p){
@@ -386,5 +432,5 @@ $("#category-form").onsubmit=async e=>{
 };
 
 start().catch(e=>notify(e.message,true));
-</script><script src="./pc-scan.js?v=2"></script><script src="./branding.js"></script>
+</script><script src="./acer/models.js"></script><script src="./pc-scan.js?v=3"></script><script src="./branding.js"></script>
 </body></html>

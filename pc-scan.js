@@ -15,6 +15,27 @@
   text=text.replace(/\b(?:serial(?:\s+(?:no|number))?|s\/n|sn|imei)\s*[:#=.-]?\s*[a-z0-9_-]+/gi,' ');
   return [...new Set(text.split(/[\s,;:=|()[\]{}]+/).map(x=>x.replace(/^[^a-z0-9]+|[^a-z0-9]+$/ig,'')).filter(valid))].sort((a,b)=>Number(/[a-z]/i.test(b))-Number(/[a-z]/i.test(a))).slice(0,30);
  }
+ const normalizeReference=value=>value.normalize('NFKC').toUpperCase().replace(/[‐‑‒–—−]/g,'-');
+ const modelCatalog=new Map([['20L60016GE',new Set(['Lenovo ThinkPad T480'])]]);
+ for(const [name] of window.acerDB?.data||[]){
+  const code=/\(([A-Z0-9]+(?:-[A-Z0-9]+)*)\)\s*$/i.exec(name)?.[1];
+  if(!code||code.length<4||!/[A-Z]/i.test(code)||!/\d/.test(code))continue;
+  const ref=normalizeReference(code);
+  if(!modelCatalog.has(ref))modelCatalog.set(ref,new Set());
+  modelCatalog.get(ref).add('Acer '+name);
+ }
+ function exactModels(values){
+  const matches=new Map();
+  for(const value of values){
+   let text=normalizeReference(value);
+   try{text=normalizeReference(decodeURIComponent(value))}catch{}
+   for(const candidate of tokens(text).flatMap(token=>[token,...token.split(/[./?&]/)])){
+    const names=modelCatalog.get(candidate);
+    if(names)matches.set(candidate,names);
+   }
+  }
+  return [...matches].flatMap(([ref,names])=>[...names].map(name=>({ref,name})));
+ }
  async function codes(canvas){
   if(window.BarcodeDetector)try{
    const hits=await new BarcodeDetector().detect(canvas);
@@ -46,12 +67,17 @@
    get('[data-manual]').onclick=()=>{dlg.close();field.focus()};
    function apply(ref){
     if(!field.isConnected||field.disabled)return dlg.close();
-    if(field.value.trim()&&field.value.trim()!==ref&&!confirm('Remplacer la référence actuelle par '+ref+' ?'))return;
+    if(!admin&&field.value.trim()&&field.value.trim()!==ref&&!confirm('Remplacer la référence actuelle par '+ref+' ?'))return;
     dlg.close();field.value=ref;field.dispatchEvent(new Event('input',{bubbles:true}));
     if(!admin)document.getElementById('resultsHint')?.scrollIntoView({block:'center'});
    }
-   function choices(values){
+   function choices(values,rawValues=values){
     options.replaceChildren();
+    if(admin){
+     const matches=exactModels(rawValues);
+     if(matches.length===1)return apply(matches[0].ref);
+     if(matches.length>1)values=[...new Set(matches.map(match=>match.ref))];
+    }
     status.textContent=values.length?'Choisissez la référence du modèle (pas le numéro de série).':'Aucune référence lisible. Recadrez la photo ou saisissez le modèle.';
     for(const v of values){
      const b=document.createElement('button');b.type='button';b.textContent=v;b.onclick=()=>apply(v);options.append(b);
@@ -80,7 +106,7 @@
        let w;
        try{w=await bounded(starting,45000)}catch(err){starting.then(late=>late.terminate()).catch(()=>{});throw err}if(id!==job){w.terminate();return}
        worker=w;const result=await bounded(w.recognize(c),40000);
-       if(id===job)choices(tokens(result.data.text));
+       if(id===job)choices(tokens(result.data.text),[result.data.text]);
       }catch{if(id===job)status.textContent='Lecture indisponible. Saisissez le modèle manuellement.'}
       finally{if(id===job){worker?.terminate();worker=null;ocr.hidden=false}}
      };
@@ -88,7 +114,7 @@
      if(id!==job)return;
      ocr.hidden=false;
      const refs=[...new Set(values.flatMap(v=>valid(v)?[v]:tokens(v)))];
-     if(refs.length)choices(refs);
+     if(refs.length||admin&&exactModels(values).length)choices(refs,values);
      else await ocr.onclick();
     }catch{if(id===job)status.textContent='Image illisible. Essayez une photo JPG ou une saisie manuelle.'}
    }
@@ -100,5 +126,26 @@
   };
  };
  const adminField=document.getElementById('p-pc-ref');
- if(adminField)window.mpScan(adminField,true);
+ if(adminField){
+  const productName=document.getElementById('p-name');
+  const notice=document.createElement('small');
+  notice.style.display='block';
+  notice.setAttribute('role','status');
+  adminField.parentElement.append(notice);
+  let automaticName='';
+  adminField.addEventListener('input',()=>{
+   const matches=exactModels([adminField.value]);
+   const match=matches.length===1?matches[0]:null;
+   if(productName&&(!productName.value.trim()||automaticName&&productName.value===automaticName)){
+    productName.value=match?.name||'';
+    automaticName=productName.value;
+   }
+   notice.textContent=match?'Modèle identifié : '+match.name:'';
+  });
+  document.getElementById('product-form')?.addEventListener('reset',()=>{
+   automaticName='';
+   notice.textContent='';
+  });
+  window.mpScan(adminField,true);
+ }
 })();
