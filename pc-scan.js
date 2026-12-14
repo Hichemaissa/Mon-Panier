@@ -43,7 +43,20 @@
    if(manual)candidates.add(text);
    else for(const candidate of tokens(text).flatMap(token=>[token,...token.split(/[./?&]/)]))candidates.add(candidate);
   }
-  return await window.MonPanierPCModels?.exact([...candidates])||[];
+  const verified=await window.MonPanierPCModels?.exact([...candidates])||[];
+  if(verified.length)return verified;
+  const fallback=[];
+  for(const ref of candidates){
+   const names=modelCatalog.get(normalizeReference(ref));
+   if(!names)continue;
+   for(const name of names){
+    const brand=name.split(" ")[0],model=name.slice(brand.length+1).trim();
+    if(!model)continue;
+    const row={...tentativeRow({brand,model,confidence:100}),reference:ref};
+    fallback.push({ref,name:displayName(row),row});
+   }
+  }
+  return fallback;
  }
  const machineTypes={"21BV":"ThinkPad T16 Gen 1","21BW":"ThinkPad T16 Gen 1","21CJ":"ThinkPad T16 Gen 1","21K8":"ThinkPad T16 Gen 2","21HJ":"ThinkPad T16 Gen 2","21MN":"ThinkPad T16 Gen 3","21MQ":"ThinkPad T16 Gen 3"};
  function recognizedNames(values){
@@ -70,7 +83,7 @@
     const model=m[0].trim().replace(/\s+/g," ");if(/\d/.test(model))add("Lenovo",model,70);
    }
    for(const [brand,pattern] of [
-    ["Acer",/\b(?:Aspire|TravelMate|Swift|Nitro|Predator|Extensa)\s+(?:[A-Z0-9]+[- ]?){1,3}/gi],
+    ["Acer",/\b(?:Aspire|TravelMate|Swift|Nitro|Predator|Extensa)\s+(?:[A-Z0-9]*\d[A-Z0-9]*(?:-[A-Z0-9]+)*)(?:\s+\(?[A-Z]{1,3}\d{2,4}(?:-[A-Z0-9]+)+\)?)?/gi],
     ["HP",/\b(?:EliteBook|ProBook|ZBook)\s+\d{3,4}(?:\s+G\d{1,2})?\b/gi],
     ["Dell",/\b(?:Latitude|Precision|Inspiron|Vostro|XPS)\s+\d{2,4}\b/gi],
     ["ASUS",/\b(?:VivoBook|ZenBook|ExpertBook|TUF Gaming|ROG Strix)\s+[A-Z0-9-]{3,20}\b/gi]
@@ -115,7 +128,7 @@
     options.replaceChildren();
     matches=matches||await exactModels(rawValues);
     const indexed=await window.MonPanierPCModels?.resolveOCR(rawValues)||[];
-    if(!matches.length&&indexed.length){const top=indexed.filter(x=>x.score===indexed[0].score);if(top[0].kind==="exact")matches=top.map(x=>({ref:x.row.reference,name:displayName(x.row),row:x.row}));else if(top.length===1){if(id!==job||!dlg.open)return false;status.textContent="Référence proche reconnue — confirmez le modèle.";const row=top[0].row,b=document.createElement("button");b.type="button";b.textContent=displayName(row)+" · "+row.reference;b.onclick=()=>apply(row.reference,row);options.append(b);return true}}
+    if(!matches.length&&indexed.length){const top=indexed.filter(x=>x.score===indexed[0].score);if(top[0].kind==="exact")matches=top.map(x=>({ref:x.row.reference,name:displayName(x.row),row:x.row}));else if(top.length===1){if(id!==job||!dlg.open)return false;status.textContent="Référence proche reconnue — confirmez le modèle.";const row=top[0].row,b=document.createElement("button");b.type="button";b.textContent=displayName(row);b.onclick=()=>apply(row.reference,row);options.append(b);return true}}
     if(id!==job||!dlg.open)return false;
     if(matches.length===1){apply(matches[0].ref,matches[0].row);return true}
     const names=recognizedNames(rawValues);
@@ -126,7 +139,7 @@
       apply(row.reference,row);return true;
      }
      status.textContent="Plusieurs modèles possibles. Sélectionnez uniquement le nom du PC.";
-     for(const m of matches){const btn=document.createElement("button");btn.type="button";btn.textContent=m.name+" · "+m.ref;btn.onclick=()=>apply(m.ref,m.row);options.append(btn)}
+     for(const m of matches){const btn=document.createElement("button");btn.type="button";btn.textContent=m.name;btn.onclick=()=>apply(m.ref,m.row);options.append(btn)}
      return true;
     }
     if(names.length){
