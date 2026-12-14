@@ -35,7 +35,7 @@
  function show(row){
   details.replaceChildren();details.hidden=!row;
   if(!row)return;
-  const title=document.createElement("strong");title.textContent=fullName(row)+(row.reference_kind==="recognized_name"?"":" · "+row.reference);details.append(title);
+  const title=document.createElement("strong");title.textContent=fullName(row);details.append(title);if(row.reference&&row.reference_kind!=="recognized_name"){const technical=document.createElement("details"),summary=document.createElement("summary"),code=document.createElement("p");summary.textContent="Référence technique";code.textContent=row.reference;technical.append(summary,code);details.append(technical)}
   const warning=document.createElement("p");
   warning.textContent=row.reference_kind==="recognized_name"?(row.scan_confidence<75?"Nom probable détecté sur la photo. Confirmez le modèle sur l’étiquette. Les références des pièces ne sont pas vérifiées.":"Nom détecté sur la photo. Configuration exacte et références de pièces non confirmées.") : row.reference_kind==="series"?"Série : options indicatives, non garanties pour chaque variante. Vérifiez la pièce avant achat.":"Configuration identifiée : caractéristiques d’origine disponibles, pas forcément les numéros FRU exacts.";
   details.append(warning);
@@ -69,7 +69,7 @@
    if(exactRows.length===1)show(exactRows[0]);
    for(const row of rows){
     const item=document.createElement("li"),button=document.createElement("button");
-    button.type="button";button.textContent=row.reference+" · "+fullName(row)+" · "+(row.reference_kind==="series"?"Série":"Configuration");
+    button.type="button";button.textContent=fullName(row)+" · "+(row.reference_kind==="series"?"Série":"Configuration");
     button.onclick=()=>choose(row);item.append(button);results.append(item);
    }
   }catch{if(id===version)status.textContent="Bibliothèque temporairement indisponible. Réessayez ou vérifiez votre connexion."}
