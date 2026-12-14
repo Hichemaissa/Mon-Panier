@@ -147,7 +147,6 @@ function syncPartSearch(){
   box.innerHTML='<label for="parts-ref" style="font-size:23px;font-weight:750">Pièces des PC publiés</label><p dir="rtl" style="color:var(--ink);margin:10px 0">الشاشة والكلافي والبطارية حسب إعلانات الحواسيب المنشورة فقط</p><input id="parts-ref" type="search" placeholder="Modèle ou référence…" style="width:100%;box-sizing:border-box;padding:15px;border-radius:12px;border:none;font-size:16px;background:white;color:var(--ink)">';
   const field=box.querySelector("input");
   field.oninput=()=>{state.query=field.value;$("#searchDesktop").value=$("#searchMobile").value=field.value;renderProducts()};
-  window.mpScan?.(field);
   for(const label of brands){
    const btn=document.createElement("button");
    btn.type="button";btn.textContent=label;
