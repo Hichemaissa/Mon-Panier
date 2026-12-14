@@ -8,7 +8,7 @@ host.innerHTML=`<style>#rs-admin .rs-summary{display:flex;gap:12px;flex-wrap:wra
 <form id="rs-form"><h3 id="rs-heading">Ajouter une pièce</h3><p>Même type et référence fabricant exacte : la quantité est additionnée au stock existant. Les informations de la fiche existante sont conservées.</p><div class="fields">
 <label>Nom de la pièce<input id="rs-name" required maxlength="150" placeholder="Ex. Batterie Lenovo"></label>
 <label>Type<select id="rs-type">${types.map(t=>'<option>'+t+'</option>').join("")}</select></label>
-<label>Référence (P/N, FRU)<input id="rs-ref" required maxlength="150" placeholder="Référence exacte fabricant"></label>
+<div style="grid-column:1/-1;border:1px solid #edc6a6;border-radius:12px;padding:12px"><h3>Scanner une pièce</h3><p>Choisissez le type de pièce ci-dessus, puis photographiez son étiquette fabricant.</p><div class="flex"><label>Caméra<input id="rs-scan-file" type="file" accept="image/*" capture="environment"></label><label>Photo existante<input id="rs-scan-gallery" type="file" accept="image/*"></label></div><p id="rs-scan-status" role="status">Aucune photo analysée.</p><select id="rs-scan-candidates"><option value="">Référence détectée</option></select><button id="rs-scan-use" type="button" disabled>Utiliser cette référence (+1)</button><p id="rs-scan-match" role="status"></p><details><summary>Texte OCR pour vérification</summary><pre id="rs-scan-raw" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre></details></div><label>Référence (P/N, FRU)<input id="rs-ref" required maxlength="150" placeholder="Référence exacte fabricant"></label>
 <label>Modèles compatibles<input id="rs-models" maxlength="500"></label>
 <label>Quantité en stock<input id="rs-stock" type="number" min="0" max="1000000" step="1" required value="1"></label>
 <label>Prix public (DA, facultatif)<input id="rs-price" type="number" min="0" max="9999999999.99" step=".01" disabled></label>
@@ -30,5 +30,75 @@ async function load(){if(!db||loading)return;loading=true;msg("Chargement…");t
 el("form").addEventListener("input",preview);el("form").addEventListener("change",preview);el("cancel").onclick=reset;el("refresh").onclick=load;el("filter").oninput=draw;el("filter-type").onchange=draw;
 el("form").onsubmit=async e=>{e.preventDefault();if(busy)return;const show=el("show-price").checked,price=show?Number(el("price").value):null;const payload={name:el("name").value.trim(),part_type:el("type").value,reference:el("ref").value.trim(),compatible_models:el("models").value.trim(),quantity:Number(el("stock").value),price_dzd:price,show_price:show,image_url:el("image").value.trim(),description:el("desc").value.trim(),is_published:el("visible").checked,updated_at:new Date().toISOString()};if(!types.includes(payload.part_type)||!payload.name||!payload.reference||(!editing&&payload.quantity<1)||!Number.isInteger(payload.quantity)||payload.quantity<0||(show&&(!el("price").value||!Number.isFinite(price)||price<0))||(payload.image_url&&!/^https:\/\//i.test(payload.image_url))){msg("Vérifiez les champs.",true);return}busy=true;el("save").disabled=true;try{const {data,error}=editing?await db.from("reseller_parts").update(payload).eq("id",editing).select("id").single():await db.rpc("add_reseller_stock",{p:payload});if(error||!data)throw error||Error("Enregistrement impossible");reset();await load();msg("Pièce enregistrée.")}catch(e){msg(e.message||"Enregistrement impossible",true)}finally{busy=false;el("save").disabled=false}};
 el("rows").onclick=async e=>{const b=e.target.closest("[data-rs]");if(!b||busy)return;const p=rows.find(x=>x.id===b.dataset.id);if(!p)return;if(b.dataset.rs==="edit"){edit(p);return}if(b.dataset.rs==="delete"&&!confirm("Supprimer cette pièce du stock Revendeur ?"))return;busy=true;b.disabled=true;try{const query=b.dataset.rs==="delete"?db.from("reseller_parts").delete().eq("id",p.id):db.from("reseller_parts").update({is_published:!p.is_published,updated_at:new Date().toISOString()}).eq("id",p.id);const {data,error}=await query.select("id").single();if(error||!data)throw error||Error("Modification impossible");if(editing===p.id)reset();await load();msg("Stock mis à jour.")}catch(e){msg(e.message||"Modification impossible",true)}finally{busy=false;b.disabled=false}};
+function extractPartRefs(text){
+ const out=new Map();
+ const clean=v=>v.trim().replace(/[.,;:]+$/,"").toUpperCase();
+ for(const line of String(text||"").split(/\r?\n/)){
+  const rx=/(?:\b(?:FRU(?:\s*P\s*\/?\s*N)?|P\s*\/\s*N|PART\s*(?:NO\.?|NUMBER)|SPARE\s*(?:P\s*\/?\s*N|NO\.?|NUMBER)?|SPS|DP\s*\/?\s*N|MODEL(?:\s*(?:NO\.?|NUMBER))?|TYPE|REF(?:ERENCE)?\.?)\s*[:#=]?\s*)([A-Z0-9][A-Z0-9._/-]{3,39})(?=\s|$|[,;])/gi;
+  for(const m of line.matchAll(rx)){
+   const v=clean(m[1]);if(/\d/.test(v)&&! /^\d{10,}$/.test(v)&&! /^(?:20\d\d[-/.]\d\d|https?)/i.test(v))out.set(v,true);
+  }
+ }
+ return [...out.keys()];
+}
+
+let scanBusy=false, scanCandidates=[];
+const refKey=v=>String(v||"").trim().toUpperCase();
+function scanMessage(value){el("scan-status").textContent=value}
+function renderScanCandidates(){
+ const select=el("scan-candidates");select.replaceChildren();
+ const empty=document.createElement("option");empty.value="";empty.textContent="Choisir la référence vérifiée";select.append(empty);
+ for(const candidate of scanCandidates){const opt=document.createElement("option");opt.value=candidate;const hit=rows.find(p=>p.part_type===el("type").value&&refKey(p.reference)===refKey(candidate));opt.textContent=candidate+(hit?" — Stock : "+hit.quantity:" — À vérifier");select.append(opt)}
+ if(scanCandidates.length===1)select.value=scanCandidates[0];
+ el("scan-use").disabled=!select.value;
+ scanMatch();
+}
+function scanMatch(){
+ const val=el("scan-candidates").value;const hit=rows.find(p=>p.part_type===el("type").value&&refKey(p.reference)===refKey(val));
+ el("scan-match").textContent=!val?"":hit?"Fiche existante : "+hit.name+" · "+hit.quantity+" en stock. Ajouter 1 → "+(hit.quantity+1):"Aucune fiche correspondante dans le stock chargé. Vérifiez la référence avant de créer la fiche.";
+}
+function withTimeout(p,ms){return new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error("Délai de lecture dépassé")),ms);Promise.resolve(p).then(v=>{clearTimeout(timer);resolve(v)},e=>{clearTimeout(timer);reject(e)})})}
+let ocrLoading;
+function loadPartOCR(){if(window.Tesseract)return Promise.resolve();if(!ocrLoading)ocrLoading=new Promise((resolve,reject)=>{const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js";script.onload=resolve;script.onerror=()=>{script.remove();ocrLoading=null;reject(Error("OCR indisponible"))};document.head.append(script)});return ocrLoading}
+async function scanPart(file){
+ if(!file||scanBusy)return;if(editing){scanMessage("Terminez la modification ou cliquez sur Nouveau avant de scanner.");return}
+ scanBusy=true;el("scan-file").disabled=el("scan-gallery").disabled=true;scanCandidates=[];renderScanCandidates();el("scan-raw").textContent="";scanMessage("Lecture de l’étiquette…");let worker,url,abandoned=false;
+ try{
+  if(!file.type.startsWith("image/")||file.size>25*1024*1024)throw Error("Choisissez une image de moins de 25 Mo.");
+  url=URL.createObjectURL(file);const img=new Image();img.src=url;await withTimeout(img.decode(),15000);const canvas=document.createElement("canvas");const scale=Math.min(1,2600/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.max(1,Math.round(img.naturalWidth*scale));canvas.height=Math.max(1,Math.round(img.naturalHeight*scale));canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+  const known=new Set(rows.filter(p=>p.part_type===el("type").value).map(p=>refKey(p.reference)));
+  const refs=new Set();if(window.BarcodeDetector)try{for(const hit of await withTimeout(new BarcodeDetector().detect(canvas),5000)){const value=refKey(hit.rawValue);if(known.has(value))refs.add(value)}}catch(_){}
+  let raw="";
+  try{
+   await withTimeout(loadPartOCR(),20000);
+   const pending=window.Tesseract.createWorker("eng",1,{logger:m=>{if(scanBusy&&m.status==="recognizing text")scanMessage("Lecture OCR : "+Math.round(m.progress*100)+" %")}});
+   pending.then(w=>{if(abandoned)w.terminate()},()=>{});
+   worker=await withTimeout(pending,30000);
+   await worker.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1"});
+   for(const mode of ["gray","binary"]){
+    const variant=window.MonPanierVision?.imageVariant(canvas,{mode,target:2200})||canvas;
+    const result=await withTimeout(worker.recognize(variant),35000);raw+="\n"+(result.data.text||"");
+    for(const v of extractPartRefs(raw))refs.add(v);
+    for(const token of raw.toUpperCase().match(/[A-Z0-9][A-Z0-9._/-]{3,39}/g)||[])if(known.has(token))refs.add(token);
+    if(refs.size)break;
+   }
+  }catch(e){if(!refs.size)throw e}
+  el("scan-raw").textContent=raw.trim();scanCandidates=[...refs];renderScanCandidates();
+  scanMessage(refs.size?"Vérifiez la référence sur l’étiquette avant de l’utiliser. Aucun mouvement de stock n’a encore été enregistré.":"Aucune référence fiable détectée. Reprenez la photo ou saisissez la référence exacte.");
+ }catch(e){scanMessage(e.message||"Lecture impossible. Saisissez la référence manuellement.")}
+ finally{abandoned=true;if(worker)try{await worker.terminate()}catch(_){}if(url)URL.revokeObjectURL(url);scanBusy=false;el("scan-file").disabled=el("scan-gallery").disabled=false;el("scan-file").value=el("scan-gallery").value=""}
+}
+el("scan-file").onchange=()=>scanPart(el("scan-file").files[0]);
+el("scan-gallery").onchange=()=>scanPart(el("scan-gallery").files[0]);
+el("scan-candidates").onchange=()=>{el("scan-use").disabled=!el("scan-candidates").value;scanMatch()};
+el("type").addEventListener("change",()=>{if(scanCandidates.length)renderScanCandidates()});
+el("scan-use").onclick=()=>{
+ if(editing||busy)return;const ref=el("scan-candidates").value;if(!ref)return;
+ const hit=rows.find(p=>p.part_type===el("type").value&&refKey(p.reference)===refKey(ref));
+ el("ref").value=hit?.reference||ref;el("name").value=hit?.name||el("type").value+" "+ref;el("models").value=hit?.compatible_models||"";el("stock").value="1";preview();
+ scanMessage(hit?"Fiche retrouvée. Vérifiez puis cliquez sur Enregistrer pour ajouter une pièce.":"Nouvelle référence. Complétez la fiche et cliquez sur Enregistrer.");
+ el("ref").focus();
+};
+
 reset();window.MonPanierResellerAdmin={load};if(!document.getElementById("view-reseller").classList.contains("hidden"))load();
 })();
