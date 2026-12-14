@@ -196,7 +196,7 @@ function renderProducts(){
  if(state.sort==="low")arr.sort((a,b)=>(a.price??Infinity)-(b.price??Infinity));
  if(state.sort==="high")arr.sort((a,b)=>(b.price??-Infinity)-(a.price??-Infinity));
  if(state.sort==="name")arr.sort((a,b)=>a.name.localeCompare(b.name));
- $("#resultsHint").textContent=`${categoryNames[state.cat]||"Tous les produits"} · ${arr.length} produits — ${state.favoritesOnly?"Favoris uniquement":"Prix indicatifs"}`;
+ $("#resultsHint").textContent=`${categoryNames[state.cat]||"Tous les produits"} · ${arr.length} ${arr.length===1?"produit":"produits"} — ${state.favoritesOnly?"Favoris uniquement":"Prix indicatifs"}`;
  $$(".filter,.side-filter").forEach(b=>b.classList.toggle("active",b.dataset.category===state.cat));
  document.querySelectorAll(".front-category-card").forEach(button=>{
   const current=button.dataset.categoryLink===state.cat;
