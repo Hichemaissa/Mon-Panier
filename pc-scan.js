@@ -45,6 +45,7 @@
   }
   return await window.MonPanierPCModels?.exact([...candidates])||[];
  }
+ const machineTypes={"21BV":"ThinkPad T16 Gen 1","21BW":"ThinkPad T16 Gen 1","21CJ":"ThinkPad T16 Gen 1","21K8":"ThinkPad T16 Gen 2","21HJ":"ThinkPad T16 Gen 2","21MN":"ThinkPad T16 Gen 3","21MQ":"ThinkPad T16 Gen 3"};
  function recognizedNames(values){
   const out=new Map();
   function add(brand,model,confidence){
@@ -53,6 +54,9 @@
   for(const value of values){
    const t=String(value||"").normalize("NFKC").replace(/[‐‑‒–—−]/g,"-");
    const lenovo=/\b(?:lenovo|think\s*pad|thinkpad)\b/i.test(t);
+   for(const m of t.toUpperCase().matchAll(/\b(21[A-Z0-9]{2})(?:[A-Z0-9]{6})?\b/g)){
+    const model=machineTypes[m[1]];if(model)add("Lenovo",model,110);
+   }
    for(const m of t.matchAll(/\bthink\s*pad[\s:.-]*(?:([TELPXW]\s*(?:\d{2,3})(?:s|i)?)(?:\s*(?:gen(?:eration)?\.?|génération)\s*([1-9]\d?))?|((?:X1|P1)\s+(?:Carbon|Yoga|Extreme))(?:\s*Gen\s*(\d+))?)/gi)){
     const model=(m[1]||m[3]).replace(/([A-Z])\s+(?=\d)/gi,"$1").replace(/\s+/g," ");const gen=m[2]||m[4];
     add("Lenovo","ThinkPad "+model+(gen?" Gen "+gen:""),100);
@@ -96,7 +100,7 @@
  window.mpScan=function(field,admin=false){
   if(field.parentElement.querySelector('.mp-scan-btn'))return;
   const btn=document.createElement('button');btn.type='button';btn.className='mp-scan-btn';
-  btn.textContent='▥  Identifier le PC';field.after(btn);
+  btn.textContent='▥  Identifier le PC (V8)';field.after(btn);
   btn.onclick=()=>{
    if(field.disabled)return;
    const dlg=document.createElement('dialog');dlg.className='mp-reader';dlg.setAttribute('aria-label','Scanner la référence');
@@ -133,11 +137,11 @@
     }
     if(names.length){
      const best=names[0],sameRank=names.filter(n=>n.confidence===best.confidence);
-     if(sameRank.length===1){
+     if(sameRank.length===1&&best.confidence>=75){
       const row=tentativeRow(best);
       apply(row.reference,row);return true;
      }
-     status.textContent="Plusieurs noms de PC reconnus. Choisissez le bon modèle.";
+     status.textContent=sameRank.length===1?"Nom probable — confirmez le nom du PC sur l’étiquette.":"Plusieurs noms de PC reconnus. Choisissez le bon modèle.";
      for(const name of sameRank){const row=tentativeRow(name),btn=document.createElement("button");btn.type="button";btn.textContent=displayName(row);btn.onclick=()=>apply(row.reference,row);options.append(btn)}
      return true;
     }
@@ -156,7 +160,7 @@
     try{
      url=URL.createObjectURL(file);img.src=url;await img.decode();if(job!==id)return;
      img.hidden=false;
-     const c=document.createElement('canvas'),scale=Math.min(1,2400/Math.max(img.naturalWidth,img.naturalHeight));
+     const c=document.createElement('canvas'),scale=Math.min(1,3200/Math.max(img.naturalWidth,img.naturalHeight));
      c.width=Math.round(img.naturalWidth*scale);c.height=Math.round(img.naturalHeight*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
      let codeValues=[];
      ocr.onclick=async()=>{
@@ -170,13 +174,25 @@
        worker=w;const result=await bounded(w.recognize(c),40000);
        if(id===job){
         const raw=[result.data.text,...codeValues];
-        if(!await choices([],raw)&&id===job){
-         status.textContent="Amélioration de la lisibilité du texte…";
-         const enhanced=document.createElement("canvas");enhanced.width=c.width;enhanced.height=c.height;
-         const ctx=enhanced.getContext("2d");ctx.filter="grayscale(1) contrast(1.8)";ctx.drawImage(c,0,0);
-         const second=await bounded(w.recognize(enhanced),35000).catch(()=>null);
-         if(id===job&&second)await choices([], [...raw,second.data.text]);
+        const first=recognizedNames(raw);
+        // Never stop at a weak isolated token; try enlarged label regions first.
+        const exact=await exactModels(raw);
+        if(id!==job)return;
+        if(exact.length||first.some(n=>n.confidence>=75)){await choices([],raw,exact);return}
+        for(const [x,y,ww,hh] of [[0,0,1,1],[0.1,0.35,0.8,0.65],[0.15,0.48,0.7,0.45]]){
+         if(id!==job)return;
+         status.textContent="Analyse du texte agrandi…";
+         const sx=Math.round(c.width*x),sy=Math.round(c.height*y),sw=Math.max(1,Math.round(c.width*ww)),sh=Math.max(1,Math.round(c.height*hh));
+         const enhanced=document.createElement("canvas"),factor=Math.min(3,Math.max(1,2200/sw));
+         enhanced.width=Math.round(sw*factor);enhanced.height=Math.round(sh*factor);
+         const ctx=enhanced.getContext("2d");ctx.filter="grayscale(1) contrast(2)";ctx.drawImage(c,sx,sy,sw,sh,0,0,enhanced.width,enhanced.height);
+         await w.setParameters({tessedit_pageseg_mode:"11"}).catch(()=>{});
+         const second=await bounded(w.recognize(enhanced),22000).catch(()=>null);
+         if(id!==job)return;
+         if(second)raw.push(second.data.text);
+         if(recognizedNames(raw).some(n=>n.confidence>=75))break;
         }
+        if(id===job)await choices([],raw);
        }
       }catch{
        if(id===job){
@@ -187,7 +203,7 @@
       }
       finally{if(id===job){worker?.terminate();worker=null;ocr.hidden=false}}
      };
-     codeValues=await bounded(codes(c),15000).catch(()=>[]);
+     codeValues=await bounded(codes(c),5000).catch(()=>[]);
      if(id!==job)return;
      const refs=[...new Set(codeValues.flatMap(v=>valid(v)?[v]:tokens(v)))];
      const matches=admin&&codeValues.length?await exactModels(codeValues):[];

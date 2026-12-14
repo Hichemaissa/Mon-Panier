@@ -54,7 +54,7 @@
   }
  }
  function choose(row){
-  ++version;clearTimeout(timer);search.value=row.reference_kind==="recognized_name"?fullName(row):row.reference;results.replaceChildren();status.textContent=row.reference_kind==="recognized_name"?"Nom du PC détecté — configuration à confirmer.":"Modèle sélectionné.";show(row);
+  ++version;clearTimeout(timer);search.value=fullName(row);results.replaceChildren();status.textContent=row.reference_kind==="recognized_name"?"Nom du PC détecté — configuration à confirmer.":"Modèle sélectionné.";show(row);
  }
  async function run(term,id){
   try{
