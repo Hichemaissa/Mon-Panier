@@ -128,7 +128,7 @@ function modelMatches(q){
 }
 function showModels(grid,matches){
  const panel=document.createElement("section");
- panel.style.cssText="grid-column:1/-1;background:#f0f7f6;padding:16px;border-radius:18px;color:#163d39";
+ panel.style.cssText="grid-column:1/-1;background:var(--aqua2);padding:16px;border-radius:18px;color:var(--ink)";
  panel.innerHTML='<strong>Références de modèles · '+matches.length+'</strong><p>Recherchez une série ou un code dans la barre de recherche (Aspire 5, A514-33, 20GA0013). Vérifiez la variante et la référence de chaque pièce avant commande.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:12px"></div><button type="button" class="view-btn" style="margin-top:12px">Afficher la suite</button>';
  const more=panel.lastElementChild;
  let offset=0;
@@ -136,8 +136,8 @@ function showModels(grid,matches){
  const page=matches.slice(offset,offset+6);
  more.previousElementSibling.insertAdjacentHTML("beforeend",page.map(([name,url,b,e,k,cpu])=>
  '<article style="background:white;padding:16px;border-radius:14px;overflow-wrap:anywhere;line-height:1.55"><strong>'+safe(name)+'</strong>'+(cpu?' · '+safe(cpu):'')+
- [["Écran",e],["Clavier",k],["Batterie",b]].map(([label,value])=>'<p style="margin:10px 0;border-top:1px solid #edf1ef"><b>'+label+'</b><br>'+safe(value||"Non documenté")+'</p>').join("")+
- (/^https:\/\//.test(url)?'<a style="color:#086457;text-decoration:underline" target="_blank" rel="noopener noreferrer" href="'+safe(url)+'">Consulter la source ↗</a>':'')+'</article>').join(""));
+ [["Écran",e],["Clavier",k],["Batterie",b]].map(([label,value])=>'<p style="margin:10px 0;border-top:1px solid var(--line)"><b>'+label+'</b><br>'+safe(value||"Non documenté")+'</p>').join("")+
+ (/^https:\/\//.test(url)?'<a style="color:#9a4100;text-decoration:underline;text-decoration:underline" target="_blank" rel="noopener noreferrer" href="'+safe(url)+'">Consulter la source ↗</a>':'')+'</article>').join(""));
  offset+=page.length;
  if(offset>=matches.length)more.remove();
  }
@@ -157,15 +157,15 @@ function renderPartGuides(q,count){
  if(matches.length)showModels(grid,matches);
  if(!guides.length)return;
  const html=guides.map(({p,title,rows,candidate,options,conflict})=>`
- <article style="min-width:0;overflow-wrap:anywhere;border:1px solid #dbe3ed;border-radius:18px;background:white;color:#202437;padding:18px;line-height:1.5">
- <strong style="color:#12695b;font-size:12px">PIÈCES DU PC · FICHE TECHNIQUE</strong>
+ <article style="min-width:0;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:18px;background:white;color:var(--ink);padding:18px;line-height:1.5">
+ <strong style="color:#9a4100;font-size:12px">PIÈCES DU PC · FICHE TECHNIQUE</strong>
  <h3 style="margin:6px 0">${safe(title)}</h3>
  <button type="button" class="view-btn" data-action="detail" data-id="${safe(p.id)}" style="width:auto;padding:6px 12px">Voir le PC</button>
  ${conflict?'<p style="color:#963e0a">Références processeur contradictoires. Vérifier le modèle avant commande.</p>':""}
  <dl>${rows.map(([label,value])=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid #eee"><dt>${label}</dt><dd style="margin:0;text-align:right;color:${value?"#263752":"#925018"}">${safe(value||"À vérifier")}</dd></div>`).join("")}</dl>
  ${candidate.startsWith("Acer ")?`<div style="padding:12px;background:#fff5dc;border-radius:12px"><b>${safe(candidate)} · Options à vérifier</b>${options.map(([label,v])=>"<p>"+label+" : "+safe(v)+"</p>").join("")}</div>`:candidate?`<div style="padding:12px;background:#fff5dc;border-radius:12px;color:#713e0c"><b>Modèle possible · ${safe(candidate)}</b><br>Variante Lenovo 20GA0013** : écran IPS 11,6″ HD, batterie 42 Wh. Vérifier le MTM et la taille de l’écran. <a href="https://psref.lenovo.com/Detail/ThinkPad_Yoga_11e_3rd_Gen?M=20GA0013%2A%2A" target="_blank" rel="noopener">Source Lenovo</a></div>`:""}
  </article>`).join("");
- grid.insertAdjacentHTML("beforeend",'<div style="grid-column:1/-1;padding:14px;background:#eef7f5;color:#16534a;border-radius:12px"><b>Repérage des pièces</b> · Données des annonces. Compatibilité et disponibilité à confirmer sur les étiquettes des pièces. Ces fiches ne constituent pas un stock séparé.</div>'+html);
+ grid.insertAdjacentHTML("beforeend",'<div style="grid-column:1/-1;padding:14px;background:var(--aqua2);color:var(--ink);border-radius:12px"><b>Repérage des pièces</b> · Données des annonces. Compatibilité et disponibilité à confirmer sur les étiquettes des pièces. Ces fiches ne constituent pas un stock séparé.</div>'+html);
 }
 
 function syncPartSearch(){
@@ -174,14 +174,14 @@ function syncPartSearch(){
  if(!box){
   box=document.createElement("section");
   box.id="parts-search";
-  box.style.cssText="background:linear-gradient(115deg,#103442,#095c58);color:white;padding:clamp(16px,3vw,32px);border-radius:18px;margin:16px 0;grid-column:1/-1";
-  box.innerHTML='<label for="parts-ref" style="font-size:23px;font-weight:750">Pièces par modèle</label><p dir="rtl" style="color:white;margin:10px 0">اكتب مرجع الحاسوب للبحث عن الشاشة والكلافي والبطارية</p><input id="parts-ref" type="search" placeholder="Modèle ou référence…" style="width:100%;box-sizing:border-box;padding:15px;border-radius:12px;border:none;font-size:16px;background:white;color:#103442">';
+  box.style.cssText="background:linear-gradient(115deg,var(--aqua),#ffb15f);color:var(--ink);padding:clamp(16px,3vw,32px);border-radius:18px;margin:16px 0;grid-column:1/-1";
+  box.innerHTML='<label for="parts-ref" style="font-size:23px;font-weight:750">Pièces par modèle</label><p dir="rtl" style="color:var(--ink);margin:10px 0">اكتب مرجع الحاسوب للبحث عن الشاشة والكلافي والبطارية</p><input id="parts-ref" type="search" placeholder="Modèle ou référence…" style="width:100%;box-sizing:border-box;padding:15px;border-radius:12px;border:none;font-size:16px;background:white;color:var(--ink)">';
   const field=box.querySelector("input");
   field.oninput=()=>{state.query=field.value;$("#searchDesktop").value=$("#searchMobile").value=field.value;renderProducts()};
   for(const label of ["Acer Aspire 5","A514-33","Lenovo","T480","N3150"]){
    const btn=document.createElement("button");
    btn.type="button";btn.textContent=label;
-   btn.style.cssText="cursor:pointer;border:1px solid #ffffff77;border-radius:20px;padding:8px 12px;background:#ffffff15;color:white;margin:12px 6px 0 0";
+   btn.style.cssText="cursor:pointer;border:1px solid var(--line);border-radius:20px;padding:8px 12px;background:var(--panel);color:var(--ink);margin:12px 6px 0 0";
    btn.onclick=()=>{field.value=label;field.oninput()};
    box.append(btn);
   }
