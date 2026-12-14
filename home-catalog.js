@@ -207,7 +207,7 @@ function renderProducts(){
  });
  if(partsView){
   $("#resultsHint").textContent="Espace Revendeur";
-  $("#productsGrid").replaceChildren();
+  window.MonPanierResellerStore?.render() ?? $("#productsGrid").replaceChildren();
   updateBadges();
   return;
  }
