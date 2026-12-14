@@ -1,0 +1,92 @@
+(()=>{
+ const scripts=new Map();
+ function load(url){
+  if(!scripts.has(url))scripts.set(url,new Promise((ok,fail)=>{
+   const s=document.createElement('script');s.src=url;s.onload=ok;
+   s.onerror=()=>{scripts.delete(url);fail(Error('library'))};document.head.append(s);
+  }));
+  return scripts.get(url);
+ }
+ const style=document.createElement("style");
+ style.textContent='.mp-scan-btn,.mp-reader button{background:#27212a;color:white;border:0;border-radius:12px;padding:10px 15px;font:600 14px system-ui;cursor:pointer;min-height:44px;max-width:100%;overflow-wrap:anywhere}.mp-scan-btn{margin-top:10px}.mp-reader{box-sizing:border-box;width:min(440px,94vw);max-height:90dvh;overflow:auto;border:none;border-radius:20px;padding:22px;background:#fff9f4;color:#27212a;font:15px/1.55 system-ui;margin:auto}.mp-reader::backdrop{background:#241606aa}.mp-reader button{margin:4px 5px 4px 0}.mp-reader [data-photo]{background:#ff8b2a;color:#211c17}.mp-reader img{width:100%;max-height:180px;object-fit:contain;border-radius:10px}.mp-reader [data-close]{float:right;margin:0;padding:8px 14px}.mp-reader p{margin:12px 0}.mp-reader [data-options] button{background:white;border:1px solid #e3c9b0;color:#27212a}.mp-reader input[type=file]{display:none}';
+ document.head.append(style);
+ const valid=x=>x.length>=3&&x.length<=65&&/^[a-z0-9][a-z0-9 ._+/-]*$/i.test(x)&&/\d/.test(x)&&!x.includes('://');
+ function tokens(text){
+  return [...new Set(text.split(/[\s,;:=|()[\]{}]+/).map(x=>x.replace(/^[^a-z0-9]+|[^a-z0-9]+$/ig,'')).filter(valid))].sort((a,b)=>Number(/[a-z]/i.test(b))-Number(/[a-z]/i.test(a))).slice(0,30);
+ }
+ async function codes(canvas){
+  if(window.BarcodeDetector)try{
+   const hits=await new BarcodeDetector().detect(canvas);
+   if(hits.length)return hits.map(h=>h.rawValue.trim());
+  }catch{}
+  await load('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');
+  const z=window.ZXing;
+  const bitmap=new z.BinaryBitmap(new z.HybridBinarizer(new z.HTMLCanvasElementLuminanceSource(canvas)));
+  try{return [new z.MultiFormatReader().decode(bitmap).getText().trim()]}catch{return []}
+ }
+ window.mpScan=function(field,admin=false){
+  if(field.parentElement.querySelector('.mp-scan-btn'))return;
+  const btn=document.createElement('button');btn.type='button';btn.className='mp-scan-btn';
+  btn.textContent='▥  Scanner la référence';field.after(btn);
+  btn.onclick=()=>{
+   if(field.disabled)return;
+   const dlg=document.createElement('dialog');dlg.className='mp-reader';dlg.setAttribute('aria-label','Scanner la référence');
+   dlg.innerHTML='<button type="button" data-close aria-label="Fermer le scanner">×</button><strong>Scanner la référence</strong><p dir="rtl">صوّر رقم الموديل أو الباركود بوضوح. ما تستعملش الرقم التسلسلي S/N.</p><button type="button" data-photo>Prendre une photo</button><button type="button" data-file>Choisir une image</button><input type="file" accept="image/*" capture="environment"><input type="file" accept="image/*"><img alt="Étiquette à lire" hidden><p role="status">Code-barres, QR ou texte imprimé. Lecture sur cet appareil.</p><div data-options></div><button type="button" data-ocr hidden>Lire le texte</button><button type="button" data-manual>Saisie manuelle</button>';
+   document.body.append(dlg);
+   const get=s=>dlg.querySelector(s),status=get('[role=status]'),options=get('[data-options]'),img=get('img'),ocr=get('[data-ocr]');
+   let url,job=0,worker;
+   function stop(){job++;if(url)URL.revokeObjectURL(url);worker?.terminate();worker=null}
+   dlg.onclose=()=>{stop();dlg.remove()};
+   get('[data-close]').onclick=()=>dlg.close();
+   get('[data-manual]').onclick=()=>{dlg.close();field.focus()};
+   function apply(ref){
+    if(!field.isConnected||field.disabled)return dlg.close();
+    dlg.close();field.value=ref;field.dispatchEvent(new Event('input',{bubbles:true}));
+    if(!admin)document.getElementById('resultsHint')?.scrollIntoView({block:'center'});
+   }
+   function choices(values){
+    options.replaceChildren();
+    status.textContent=values.length?'Choisissez la référence du modèle (pas le numéro de série).':'Aucune référence lisible. Recadrez la photo ou saisissez le modèle.';
+    for(const v of values){
+     const b=document.createElement('button');b.type='button';b.textContent=v;b.onclick=()=>apply(v);options.append(b);
+    }
+   }
+   async function read(file){
+    if(!file)return;
+    stop();const id=job;options.replaceChildren();ocr.hidden=true;img.hidden=true;
+    status.textContent='Lecture du code…';
+    try{
+     url=URL.createObjectURL(file);img.src=url;await img.decode();if(job!==id)return;
+     img.hidden=false;
+     const c=document.createElement('canvas'),scale=Math.min(1,2400/Math.max(img.naturalWidth,img.naturalHeight));
+     c.width=Math.round(img.naturalWidth*scale);c.height=Math.round(img.naturalHeight*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+     ocr.onclick=async()=>{
+      ocr.hidden=true;status.textContent='Lecture du texte… Le premier chargement peut prendre un moment.';
+      try{
+       await load('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
+       if(id!==job)return;
+       const w=await Tesseract.createWorker('eng');if(id!==job){w.terminate();return}
+       worker=w;const result=await w.recognize(c);
+       if(id===job)choices(tokens(result.data.text));
+      }catch{if(id===job)status.textContent='Lecture indisponible. Saisissez le modèle manuellement.'}
+      finally{if(id===job){worker?.terminate();worker=null;ocr.hidden=false}}
+     };
+     const values=await codes(c).catch(()=>[]);
+     if(id!==job)return;
+     ocr.hidden=false;
+     const refs=[...new Set(values.flatMap(v=>valid(v)?[v]:tokens(v)))];
+     if(refs.length===1&&!admin&&values.length===1&&refs[0]===values[0])apply(refs[0]);
+     else if(refs.length)choices(refs);
+     else await ocr.onclick();
+    }catch{if(id===job)status.textContent='Image illisible. Essayez une photo JPG ou une saisie manuelle.'}
+   }
+   dlg.querySelectorAll('input').forEach((input,i)=>{
+    get(i?'[data-file]':'[data-photo]').onclick=()=>input.click();
+    input.onchange=()=>{read(input.files[0]);input.value=''};
+   });
+   dlg.showModal();
+  };
+ };
+ const adminField=document.getElementById('p-pc-ref');
+ if(adminField)window.mpScan(adminField,true);
+})();
