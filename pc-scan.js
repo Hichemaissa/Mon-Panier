@@ -100,15 +100,20 @@
  window.mpScan=function(field,admin=false){
   if(field.parentElement.querySelector('.mp-scan-btn'))return;
   const btn=document.createElement('button');btn.type='button';btn.className='mp-scan-btn';
-  btn.textContent='▥  Identifier le PC (V8)';field.after(btn);
+  btn.textContent='▥  Identifier le PC (Vision V9)';field.after(btn);
   btn.onclick=()=>{
    if(field.disabled)return;
    const dlg=document.createElement('dialog');dlg.className='mp-reader';dlg.setAttribute('aria-label','Scanner la référence');
-   dlg.innerHTML='<button type="button" data-close aria-label="Fermer le scanner">×</button><strong>Identifier le PC</strong><p dir="rtl">صوّر اسم الحاسوب أو رقم الموديل (Type / MTM) بوضوح. نحاول إظهار اسم الحاسوب مباشرة، دون عرض الأرقام العشوائية.</p><button type="button" data-photo>Prendre une photo</button><button type="button" data-file>Choisir une image</button><input type="file" accept="image/*" capture="environment"><input type="file" accept="image/*"><img alt="Étiquette à lire" hidden><p role="status">Code-barres, QR ou texte imprimé. Lecture sur cet appareil.</p><div data-options></div><button type="button" data-ocr hidden>Lire le texte</button><button type="button" data-manual>Saisie manuelle</button>';
+   dlg.innerHTML='<button type="button" data-close aria-label="Fermer le scanner">×</button><strong>Identifier le PC</strong><p dir="rtl">صوّر اسم الحاسوب أو رقم الموديل (Type / MTM) بوضوح. نحاول إظهار اسم الحاسوب مباشرة، دون عرض الأرقام العشوائية.</p><button type="button" data-live>Caméra guidée</button><button type="button" data-photo>Prendre une photo</button><div data-camera hidden style="position:relative;margin-top:10px"><video autoplay playsinline muted style="width:100%;display:block;border-radius:10px"></video><div aria-hidden="true" style="position:absolute;inset:25% 6% 25%;border:2px solid #ff8b2a;border-radius:8px;box-shadow:0 0 0 100vmax #0005;pointer-events:none;clip-path:inset(-100px -100px)"></div></div><button type="button" data-capture hidden>Lire la zone cadrée</button><button type="button" data-torch hidden>Lampe</button><button type="button" data-file>Choisir une image</button><input type="file" accept="image/*" capture="environment"><input type="file" accept="image/*"><img alt="Étiquette à lire" hidden><p role="status">Code-barres, QR ou texte imprimé. Lecture sur cet appareil.</p><div data-options></div><button type="button" data-ocr hidden>Lire le texte</button><button type="button" data-manual>Saisie manuelle</button>';
    document.body.append(dlg);
    const get=s=>dlg.querySelector(s),status=get('[role=status]'),options=get('[data-options]'),img=get('img'),ocr=get('[data-ocr]');
-   let url,job=0,worker;
-   function stop(){job++;if(url)URL.revokeObjectURL(url);worker?.terminate();worker=null}
+   let url,job=0,worker,stream,torch=false;
+   const camera=get("[data-camera]"),video=camera.querySelector("video"),capture=get("[data-capture]"),lamp=get("[data-torch]");
+   function closeCamera(){stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;camera.hidden=capture.hidden=lamp.hidden=true;torch=false}
+   get("[data-live]").onclick=async()=>{stop();closeCamera();const id=job;try{if(!navigator.mediaDevices?.getUserMedia)throw Error("camera");const incoming=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});if(id!==job||!dlg.open){incoming.getTracks().forEach(t=>t.stop());return}stream=incoming;video.srcObject=stream;camera.hidden=capture.hidden=false;const track=stream.getVideoTracks()[0];lamp.hidden=!track.getCapabilities?.().torch;status.textContent="Placez uniquement le texte du modèle dans le cadre orange.";}catch{status.textContent="Caméra indisponible. Prenez une photo ou choisissez une image.";get("input[capture]").click()}};
+   lamp.onclick=async()=>{try{const track=stream?.getVideoTracks()[0];if(!track)return;await track.applyConstraints({advanced:[{torch:!torch}]});torch=!torch}catch{lamp.hidden=true}};
+   capture.onclick=()=>{if(!video.videoWidth)return;const canvas=document.createElement("canvas"),w=video.videoWidth,h=video.videoHeight;canvas.width=Math.round(w*.88);canvas.height=Math.round(h*.5);canvas.getContext("2d").drawImage(video,w*.06,h*.25,w*.88,h*.5,0,0,canvas.width,canvas.height);closeCamera();canvas.toBlob(blob=>{if(blob&&dlg.open)read(blob)},"image/jpeg",.95)};
+   function stop(){closeCamera();job++;if(url)URL.revokeObjectURL(url);worker?.terminate();worker=null}
    dlg.onclose=()=>{stop();dlg.remove()};
    get('[data-close]').onclick=()=>dlg.close();
    get('[data-manual]').onclick=()=>{dlg.close();field.focus()};
@@ -122,6 +127,8 @@
     const id=job;
     options.replaceChildren();
     matches=matches||await exactModels(rawValues);
+    const indexed=await window.MonPanierPCModels?.resolveOCR(rawValues)||[];
+    if(!matches.length&&indexed.length){const top=indexed.filter(x=>x.score===indexed[0].score);if(top[0].kind==="exact")matches=top.map(x=>({ref:x.row.reference,name:displayName(x.row),row:x.row}));else if(top.length===1){if(id!==job||!dlg.open)return false;status.textContent="Référence proche reconnue — confirmez le modèle.";const row=top[0].row,b=document.createElement("button");b.type="button";b.textContent=displayName(row)+" · "+row.reference;b.onclick=()=>apply(row.reference,row);options.append(b);return true}}
     if(id!==job||!dlg.open)return false;
     if(matches.length===1){apply(matches[0].ref,matches[0].row);return true}
     const names=recognizedNames(rawValues);
@@ -166,12 +173,12 @@
      ocr.onclick=async()=>{
       ocr.hidden=true;status.textContent='Lecture du texte… Le premier chargement peut prendre un moment.';
       try{
-       await bounded(load('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'),20000);
+       await bounded(load('https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js'),20000);
        if(id!==job)return;
-       const starting=Tesseract.createWorker('eng');
+       const starting=Tesseract.createWorker('eng',1,{logger:m=>{if(id===job&&m.status==='recognizing text')status.textContent='Analyse du modèle · '+Math.round(m.progress*100)+' %'}});
        let w;
        try{w=await bounded(starting,45000)}catch(err){starting.then(late=>late.terminate()).catch(()=>{});throw err}if(id!==job){w.terminate();return}
-       worker=w;const result=await bounded(w.recognize(c),40000);
+       worker=w;await w.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1"});const result=await bounded(w.recognize(window.MonPanierVision.imageVariant(c,{mode:"gray",target:2400})),40000);
        if(id===job){
         const raw=[result.data.text,...codeValues];
         const first=recognizedNames(raw);
@@ -179,18 +186,16 @@
         const exact=await exactModels(raw);
         if(id!==job)return;
         if(exact.length||first.some(n=>n.confidence>=75)){await choices([],raw,exact);return}
-        for(const [x,y,ww,hh] of [[0,0,1,1],[0.1,0.35,0.8,0.65],[0.15,0.48,0.7,0.45]]){
+        for(const variant of [{mode:"sharpen",target:2200},{x:.1,y:.32,w:.8,h:.66,mode:"adaptive",target:2000},{x:.1,y:.32,w:.8,h:.66,mode:"sharpen",target:2200}]){
          if(id!==job)return;
-         status.textContent="Analyse du texte agrandi…";
-         const sx=Math.round(c.width*x),sy=Math.round(c.height*y),sw=Math.max(1,Math.round(c.width*ww)),sh=Math.max(1,Math.round(c.height*hh));
-         const enhanced=document.createElement("canvas"),factor=Math.min(3,Math.max(1,2200/sw));
-         enhanced.width=Math.round(sw*factor);enhanced.height=Math.round(sh*factor);
-         const ctx=enhanced.getContext("2d");ctx.filter="grayscale(1) contrast(2)";ctx.drawImage(c,sx,sy,sw,sh,0,0,enhanced.width,enhanced.height);
-         await w.setParameters({tessedit_pageseg_mode:"11"}).catch(()=>{});
-         const second=await bounded(w.recognize(enhanced),22000).catch(()=>null);
+         status.textContent="Analyse avancée de l’étiquette…";
+         const enhanced=window.MonPanierVision.imageVariant(c,variant);
+         const second=await bounded(w.recognize(enhanced),24000);
          if(id!==job)return;
          if(second)raw.push(second.data.text);
-         if(recognizedNames(raw).some(n=>n.confidence>=75))break;
+         const exactNow=await exactModels(raw);
+         if(id!==job)return;
+         if(exactNow.length||recognizedNames(raw).some(n=>n.confidence>=75)){await choices([],raw,exactNow);return}
         }
         if(id===job)await choices([],raw);
        }
