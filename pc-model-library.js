@@ -33,9 +33,9 @@
  function show(row){
   details.replaceChildren();details.hidden=!row;
   if(!row)return;
-  const title=document.createElement("strong");title.textContent=fullName(row)+" · "+row.reference;details.append(title);
+  const title=document.createElement("strong");title.textContent=fullName(row)+(row.reference_kind==="recognized_name"?"":" · "+row.reference);details.append(title);
   const warning=document.createElement("p");
-  warning.textContent=row.reference_kind==="series"?"Série : options indicatives, non garanties pour chaque variante. Vérifiez la pièce avant achat.":"Configuration identifiée : caractéristiques d’origine disponibles, pas forcément les numéros FRU exacts.";
+  warning.textContent=row.reference_kind==="recognized_name"?(row.scan_confidence<75?"Nom probable détecté sur la photo. Confirmez le modèle sur l’étiquette. Les références des pièces ne sont pas vérifiées.":"Nom détecté sur la photo. Configuration exacte et références de pièces non confirmées.") : row.reference_kind==="series"?"Série : options indicatives, non garanties pour chaque variante. Vérifiez la pièce avant achat.":"Configuration identifiée : caractéristiques d’origine disponibles, pas forcément les numéros FRU exacts.";
   details.append(warning);
   const specs=document.createElement("dl");
   for(const [key,name] of partFields){
@@ -54,7 +54,7 @@
   }
  }
  function choose(row){
-  ++version;clearTimeout(timer);search.value=row.reference;results.replaceChildren();status.textContent="Modèle sélectionné.";show(row);
+  ++version;clearTimeout(timer);search.value=row.reference_kind==="recognized_name"?fullName(row):row.reference;results.replaceChildren();status.textContent=row.reference_kind==="recognized_name"?"Nom du PC détecté — configuration à confirmer.":"Modèle sélectionné.";show(row);
  }
  async function run(term,id){
   try{

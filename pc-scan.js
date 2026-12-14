@@ -45,6 +45,40 @@
   }
   return await window.MonPanierPCModels?.exact([...candidates])||[];
  }
+ function recognizedNames(values){
+  const out=new Map();
+  function add(brand,model,confidence){
+   const key=(brand+" "+model).toUpperCase();if(!out.has(key)||out.get(key).confidence<confidence)out.set(key,{brand,model,confidence});
+  }
+  for(const value of values){
+   const t=String(value||"").normalize("NFKC").replace(/[‐‑‒–—−]/g,"-");
+   const lenovo=/\b(?:lenovo|think\s*pad|thinkpad)\b/i.test(t);
+   for(const m of t.matchAll(/\bthink\s*pad[\s:.-]*(?:([TELPXW]\s*(?:\d{2,3})(?:s|i)?)(?:\s*(?:gen(?:eration)?\.?|génération)\s*([1-9]\d?))?|((?:X1|P1)\s+(?:Carbon|Yoga|Extreme))(?:\s*Gen\s*(\d+))?)/gi)){
+    const model=(m[1]||m[3]).replace(/([A-Z])\s+(?=\d)/gi,"$1").replace(/\s+/g," ");const gen=m[2]||m[4];
+    add("Lenovo","ThinkPad "+model+(gen?" Gen "+gen:""),100);
+   }
+   if(lenovo)for(const m of t.matchAll(/\b([TELPXW]\s*(?:1[3456]|[2-9]\d{2})(?:s|i)?)(?:\s*Gen(?:eration)?\.?\s*([1-9]\d?))?\b/gi)){
+    const model=m[1].replace(/\s+/g,"").toUpperCase();add("Lenovo","ThinkPad "+model+(m[2]?" Gen "+m[2]:""),75);
+   }
+   // A standalone T16 is only a tentative hint, not a verified configuration.
+   if(!lenovo&&/\bT16\b/i.test(t))add("Lenovo","ThinkPad T16",40);
+   for(const m of t.matchAll(/\b(?:ideapad|thinkbook|legion|yoga)\s+(?:[A-Z0-9][A-Z0-9-]*\s*){1,3}/gi)){
+    const model=m[0].trim().replace(/\s+/g," ");if(/\d/.test(model))add("Lenovo",model,70);
+   }
+   for(const [brand,pattern] of [
+    ["Acer",/\b(?:Aspire|TravelMate|Swift|Nitro|Predator|Extensa)\s+(?:[A-Z0-9]+[- ]?){1,3}/gi],
+    ["HP",/\b(?:EliteBook|ProBook|ZBook)\s+\d{3,4}(?:\s+G\d{1,2})?\b/gi],
+    ["Dell",/\b(?:Latitude|Precision|Inspiron|Vostro|XPS)\s+\d{2,4}\b/gi],
+    ["ASUS",/\b(?:VivoBook|ZenBook|ExpertBook|TUF Gaming|ROG Strix)\s+[A-Z0-9-]{3,20}\b/gi]
+   ])for(const m of t.matchAll(pattern)){const model=m[0].trim();if(/\d/.test(model))add(brand,model,85)}
+  }
+  const rows=[...out.values()].sort((a,b)=>b.confidence-a.confidence);
+  return rows.filter((r,i)=>!rows.slice(0,i).some(x=>x.brand===r.brand&&x.model.toLowerCase().startsWith(r.model.toLowerCase()+" ")));
+ }
+ function tentativeRow(name){
+  return {reference:name.model,brand:name.brand,model:name.model,reference_kind:"recognized_name",battery:null,screen:null,keyboard:null,source:"",scan_confidence:name.confidence};
+ }
+ function displayName(row){return window.MonPanierPCModels?.fullName(row)||row.brand+" "+row.model}
  async function codes(canvas){
   if(window.BarcodeDetector)try{
    const hits=await new BarcodeDetector().detect(canvas);
@@ -62,11 +96,11 @@
  window.mpScan=function(field,admin=false){
   if(field.parentElement.querySelector('.mp-scan-btn'))return;
   const btn=document.createElement('button');btn.type='button';btn.className='mp-scan-btn';
-  btn.textContent='▥  Scanner la référence';field.after(btn);
+  btn.textContent='▥  Identifier le PC';field.after(btn);
   btn.onclick=()=>{
    if(field.disabled)return;
    const dlg=document.createElement('dialog');dlg.className='mp-reader';dlg.setAttribute('aria-label','Scanner la référence');
-   dlg.innerHTML='<button type="button" data-close aria-label="Fermer le scanner">×</button><strong>Scanner la référence</strong><p dir="rtl">صوّر رقم الموديل أو الباركود بوضوح. ما تستعملش الرقم التسلسلي S/N.</p><button type="button" data-photo>Prendre une photo</button><button type="button" data-file>Choisir une image</button><input type="file" accept="image/*" capture="environment"><input type="file" accept="image/*"><img alt="Étiquette à lire" hidden><p role="status">Code-barres, QR ou texte imprimé. Lecture sur cet appareil.</p><div data-options></div><button type="button" data-ocr hidden>Lire le texte</button><button type="button" data-manual>Saisie manuelle</button>';
+   dlg.innerHTML='<button type="button" data-close aria-label="Fermer le scanner">×</button><strong>Identifier le PC</strong><p dir="rtl">صوّر اسم الحاسوب أو رقم الموديل (Type / MTM) بوضوح. نحاول إظهار اسم الحاسوب مباشرة، دون عرض الأرقام العشوائية.</p><button type="button" data-photo>Prendre une photo</button><button type="button" data-file>Choisir une image</button><input type="file" accept="image/*" capture="environment"><input type="file" accept="image/*"><img alt="Étiquette à lire" hidden><p role="status">Code-barres, QR ou texte imprimé. Lecture sur cet appareil.</p><div data-options></div><button type="button" data-ocr hidden>Lire le texte</button><button type="button" data-manual>Saisie manuelle</button>';
    document.body.append(dlg);
    const get=s=>dlg.querySelector(s),status=get('[role=status]'),options=get('[data-options]'),img=get('img'),ocr=get('[data-ocr]');
    let url,job=0,worker;
@@ -83,20 +117,32 @@
    async function choices(values,rawValues=values,matches=null){
     const id=job;
     options.replaceChildren();
-    if(admin){
-     matches=matches||await exactModels(rawValues);
-     if(id!==job||!dlg.open)return;
-     if(matches.length===1)return apply(matches[0].ref,matches[0].row);
-     if(matches.length>1){
-      status.textContent='Plusieurs modèles identifiés. Choisissez la configuration correcte.';
-      for(const match of matches){const b=document.createElement('button');b.type='button';b.textContent=match.ref+' · '+match.name;b.onclick=()=>apply(match.ref,match.row);options.append(b)}
-      return;
+    matches=matches||await exactModels(rawValues);
+    if(id!==job||!dlg.open)return false;
+    if(matches.length===1){apply(matches[0].ref,matches[0].row);return true}
+    const names=recognizedNames(rawValues);
+    if(matches.length>1){
+     const unique=[...new Set(matches.map(m=>m.name.toLowerCase()))];
+     if(unique.length===1){
+      const row={...tentativeRow({brand:matches[0].row.brand,model:matches[0].row.model,confidence:100}),reference_kind:"recognized_name"};
+      apply(row.reference,row);return true;
      }
+     status.textContent="Plusieurs modèles possibles. Sélectionnez uniquement le nom du PC.";
+     for(const m of matches){const btn=document.createElement("button");btn.type="button";btn.textContent=m.name+" · "+m.ref;btn.onclick=()=>apply(m.ref,m.row);options.append(btn)}
+     return true;
     }
-    status.textContent=values.length?'Choisissez un texte à rechercher dans la bibliothèque (pas le numéro de série).':'Aucune référence lisible. Recadrez la photo ou saisissez le modèle.';
-    for(const v of values){
-     const b=document.createElement('button');b.type='button';b.textContent=v;b.onclick=()=>apply(v);options.append(b);
+    if(names.length){
+     const best=names[0],sameRank=names.filter(n=>n.confidence===best.confidence);
+     if(sameRank.length===1){
+      const row=tentativeRow(best);
+      apply(row.reference,row);return true;
+     }
+     status.textContent="Plusieurs noms de PC reconnus. Choisissez le bon modèle.";
+     for(const name of sameRank){const row=tentativeRow(name),btn=document.createElement("button");btn.type="button";btn.textContent=displayName(row);btn.onclick=()=>apply(row.reference,row);options.append(btn)}
+     return true;
     }
+    status.textContent="Aucun nom de PC identifiable. Photographiez le nom du modèle ou le champ Type / MTM, de près et sans reflet.";
+    return false;
    }
    async function bounded(task,ms){
     let timer;
@@ -122,11 +168,20 @@
        let w;
        try{w=await bounded(starting,45000)}catch(err){starting.then(late=>late.terminate()).catch(()=>{});throw err}if(id!==job){w.terminate();return}
        worker=w;const result=await bounded(w.recognize(c),40000);
-       if(id===job)await choices([...new Set([...tokens(result.data.text),...codeValues.filter(valid)])],[result.data.text,...codeValues]);
+       if(id===job){
+        const raw=[result.data.text,...codeValues];
+        if(!await choices([],raw)&&id===job){
+         status.textContent="Amélioration de la lisibilité du texte…";
+         const enhanced=document.createElement("canvas");enhanced.width=c.width;enhanced.height=c.height;
+         const ctx=enhanced.getContext("2d");ctx.filter="grayscale(1) contrast(1.8)";ctx.drawImage(c,0,0);
+         const second=await bounded(w.recognize(enhanced),35000).catch(()=>null);
+         if(id===job&&second)await choices([], [...raw,second.data.text]);
+        }
+       }
       }catch{
        if(id===job){
         const candidates=codeValues.filter(valid);
-        if(candidates.length)await choices(candidates,codeValues);
+        if(candidates.length)await choices([],codeValues);
         else status.textContent='Lecture indisponible. Saisissez le modèle manuellement.';
        }
       }
