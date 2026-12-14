@@ -92,6 +92,29 @@
   const rows=[...out.values()].sort((a,b)=>b.confidence-a.confidence);
   return rows.filter((r,i)=>!rows.slice(0,i).some(x=>x.brand===r.brand&&x.model.toLowerCase().startsWith(r.model.toLowerCase()+" ")));
  }
+
+ const nameKey=value=>String(value||"").normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g,"");
+ async function verifiedScan(values){
+  const library=window.MonPanierPCModels;
+  if(!library?.catalogIndex)throw Error("Bibliothèque PC indisponible.");
+  const catalog=await library.catalogIndex();
+  if(!catalog.length)throw Error("Bibliothèque PC vide.");
+  const index=window.MonPanierVision.match(values,catalog);
+  const exact=index.filter(x=>x.kind==="exact");
+  if(exact.length){
+   const top=exact.filter(x=>x.score===exact[0].score).map(x=>x.row);
+   if(top.length===1)return {row:top[0],ready:true};
+   const names=new Set(top.map(row=>nameKey(displayName(row))));
+   if(names.size===1)return {row:tentativeRow({brand:top[0].brand,model:top[0].model,confidence:100}),ready:true};
+   return {ambiguous:true};
+  }
+  const names=recognizedNames(values).filter(n=>n.confidence!==110);
+  const verified=names.filter(n=>catalog.some(row=>nameKey(displayName(row))===nameKey(n.brand+" "+n.model)));
+  if(!verified.length)return {};
+  const best=verified[0],same=verified.filter(n=>n.confidence===best.confidence);
+  if(same.length!==1)return {ambiguous:true};
+  return {row:tentativeRow(best),ready:best.confidence>=75};
+ }
  function tentativeRow(name){
   return {reference:name.model,brand:name.brand,model:name.model,reference_kind:"recognized_name",battery:null,screen:null,keyboard:null,source:"",scan_confidence:name.confidence};
  }
@@ -100,7 +123,7 @@
  window.mpScan=function(field,admin=false){
   if(field.parentElement.querySelector('.mp-scan-btn'))return;
   const btn=document.createElement('button');btn.type='button';btn.className='mp-scan-btn';
-  btn.textContent='▥  Identifier le PC (Vision V13)';field.after(btn);
+  btn.textContent='▥  Identifier le PC (Vision V14)';field.after(btn);
   btn.onclick=()=>{
    if(field.disabled)return;
    const dlg=document.createElement('dialog');dlg.className='mp-reader';dlg.setAttribute('aria-label','Scanner la référence');
@@ -129,6 +152,22 @@
    async function choices(values,rawValues=values,matches=null){
     const id=job;
     options.replaceChildren();
+    if(admin){
+     try{
+      const result=await verifiedScan(rawValues);
+      if(id!==job||!dlg.open)return false;
+      if(result.row&&result.ready){apply(result.row.reference,result.row);return true}
+      if(result.row){
+       status.textContent="Modèle présent dans la bibliothèque — confirmez son nom sur l’étiquette.";
+       const b=document.createElement("button");b.type="button";b.textContent=displayName(result.row);b.onclick=()=>apply(result.row.reference,result.row);options.append(b);return true;
+      }
+      status.textContent=result.ambiguous?"Plusieurs modèles vérifiés possibles. Photographiez le champ Type / MTM seul.":"Aucun modèle vérifié dans la bibliothèque. Photographiez le nom ou le Type / MTM de près, sans reflet.";
+      return false;
+     }catch{
+      if(id===job&&dlg.open)status.textContent="Bibliothèque PC indisponible. Réessayez avant de sélectionner un modèle.";
+      return false;
+     }
+    }
     matches=matches||await exactModels(rawValues);
     const indexed=await window.MonPanierPCModels?.resolveOCR(rawValues)||[];
     if(!matches.length&&indexed.length){const top=indexed.filter(x=>x.score===indexed[0].score);if(top[0].kind==="exact")matches=top.map(x=>({ref:x.row.reference,name:displayName(x.row),row:x.row}));else if(top.length===1){if(id!==job||!dlg.open)return false;status.textContent="Référence proche reconnue — confirmez le modèle.";const row=top[0].row,b=document.createElement("button");b.type="button";b.textContent=displayName(row);b.onclick=()=>apply(row.reference,row);options.append(b);return true}}
@@ -197,7 +236,7 @@
         // Never stop at a weak isolated token; try enlarged label regions first.
         const exact=await exactModels(raw);
         if(id!==job)return;
-        if(exact.length||first.some(n=>n.confidence>=75)){await choices([],raw,exact);return}
+        if(admin? (await verifiedScan(raw).catch(()=>({}))).ready : (exact.length||first.some(n=>n.confidence>=75))){if(id===job)await choices([],raw,exact);return}
         for(const variant of [{mode:"sharpen",target:2200},{x:.1,y:.32,w:.8,h:.66,mode:"adaptive",target:2000},{x:.1,y:.32,w:.8,h:.66,mode:"sharpen",target:2200}]){
          if(id!==job)return;
          status.textContent="Analyse avancée de l’étiquette…";
@@ -207,7 +246,7 @@
          if(second)raw.push(second.data.text);
          const exactNow=await exactModels(raw);
          if(id!==job)return;
-         if(exactNow.length||recognizedNames(raw).some(n=>n.confidence>=75)){await choices([],raw,exactNow);return}
+         if(admin? (await verifiedScan(raw).catch(()=>({}))).ready : (exactNow.length||recognizedNames(raw).some(n=>n.confidence>=75))){if(id===job)await choices([],raw,exactNow);return}
         }
         if(id===job)await choices([],raw);
        }
@@ -223,10 +262,10 @@
      codeValues=await bounded(codes(c),15000).catch(()=>[]);
      if(id!==job)return;
      const refs=[...new Set(codeValues.flatMap(v=>valid(v)?[v]:tokens(v)))];
-     const matches=admin&&codeValues.length?await exactModels(codeValues):[];
+     const matches=admin&&codeValues.length?await verifiedScan(codeValues).catch(()=>({})):{};
      if(id!==job||!dlg.open)return;
      ocr.hidden=false;
-     if(admin?matches.length>0:refs.length>0){const resolved=await choices(refs,codeValues,matches);if(!resolved&&id===job&&dlg.open)await ocr.onclick()}
+     if(admin?matches.ready:refs.length>0){const resolved=await choices(refs,codeValues);if(!resolved&&id===job&&dlg.open)await ocr.onclick()}
      else await ocr.onclick();
     }catch(e){if(id===job)status.textContent='Impossible de lire la photo. '+(e?.message||'Essayez une photo JPG.')+' Vous pouvez réessayer ou saisir le modèle.'}
    }
