@@ -8,7 +8,7 @@
   return scripts.get(url);
  }
  const style=document.createElement("style");
- style.textContent='.mp-scan-btn,.mp-reader button{background:#27212a;color:white;border:0;border-radius:12px;padding:10px 15px;font:600 14px system-ui;cursor:pointer;min-height:44px;max-width:100%;overflow-wrap:anywhere}.mp-scan-btn{margin-top:10px}.mp-reader{box-sizing:border-box;width:min(440px,94vw);max-height:90dvh;overflow:auto;border:none;border-radius:20px;padding:22px;background:#fff9f4;color:#27212a;font:15px/1.55 system-ui;margin:auto}.mp-reader::backdrop{background:#241606aa}.mp-reader button{margin:4px 5px 4px 0}.mp-reader [data-photo]{background:#ff8b2a;color:#211c17}.mp-reader img{width:100%;max-height:180px;object-fit:contain;border-radius:10px}.mp-reader [data-close]{float:right;margin:0;padding:8px 14px}.mp-reader p{margin:12px 0}.mp-reader [data-options] button{background:white;border:1px solid #e3c9b0;color:#27212a}.mp-reader input[type=file]{display:none}';
+ style.textContent='.mp-scan-btn,.mp-reader button{background:#27212a;color:white;border:0;border-radius:12px;padding:10px 15px;font:600 14px system-ui;cursor:pointer;min-height:44px;max-width:100%;overflow-wrap:anywhere}.mp-scan-btn{margin-top:10px}.mp-reader{box-sizing:border-box;width:min(440px,94vw);max-height:90dvh;overflow:auto;border:none;border-radius:20px;padding:22px;background:#fff9f4;color:#27212a;font:15px/1.55 system-ui;margin:auto}.mp-reader::backdrop{background:#241606aa}.mp-reader button{margin:4px 5px 4px 0}.mp-reader [data-photo]{background:#ff8b2a;color:#211c17}.mp-reader img{width:100%;max-height:180px;object-fit:contain;border-radius:10px}.mp-reader [data-close]{float:right;margin:0;padding:8px 14px}.mp-reader p{margin:12px 0}.mp-reader [data-options] button{background:white;border:1px solid #e3c9b0;color:#27212a}.mp-reader .mp-file-control{display:inline-flex;position:relative;overflow:hidden;align-items:center;justify-content:center;min-height:44px;margin:4px 5px 4px 0;padding:10px 15px;border-radius:12px;background:#27212a;color:white;font:600 14px system-ui;cursor:pointer}.mp-reader .mp-file-control[data-photo]{background:#ff8b2a;color:#211c17}.mp-reader .mp-file-control input{position:absolute;inset:0;display:block!important;width:100%;height:100%;opacity:0;cursor:pointer;margin:0;padding:0;border:0}';
  document.head.append(style);
  const valid=x=>x.length>=3&&x.length<=65&&/^[a-z0-9][a-z0-9 ._+/-]*$/i.test(x)&&/\d/.test(x)&&!x.includes('://');
  function tokens(text){
@@ -100,17 +100,17 @@
  window.mpScan=function(field,admin=false){
   if(field.parentElement.querySelector('.mp-scan-btn'))return;
   const btn=document.createElement('button');btn.type='button';btn.className='mp-scan-btn';
-  btn.textContent='▥  Identifier le PC (Vision V9)';field.after(btn);
+  btn.textContent='▥  Identifier le PC (Vision V12)';field.after(btn);
   btn.onclick=()=>{
    if(field.disabled)return;
    const dlg=document.createElement('dialog');dlg.className='mp-reader';dlg.setAttribute('aria-label','Scanner la référence');
-   dlg.innerHTML='<button type="button" data-close aria-label="Fermer le scanner">×</button><strong>Identifier le PC</strong><p dir="rtl">صوّر اسم الحاسوب أو رقم الموديل (Type / MTM) بوضوح. نحاول إظهار اسم الحاسوب مباشرة، دون عرض الأرقام العشوائية.</p><button type="button" data-live>Caméra guidée</button><button type="button" data-photo>Prendre une photo</button><div data-camera hidden style="position:relative;margin-top:10px"><video autoplay playsinline muted style="width:100%;display:block;border-radius:10px"></video><div aria-hidden="true" style="position:absolute;inset:25% 6% 25%;border:2px solid #ff8b2a;border-radius:8px;box-shadow:0 0 0 100vmax #0005;pointer-events:none;clip-path:inset(-100px -100px)"></div></div><button type="button" data-capture hidden>Lire la zone cadrée</button><button type="button" data-torch hidden>Lampe</button><button type="button" data-file>Choisir une image</button><input type="file" accept="image/*" capture="environment"><input type="file" accept="image/*"><img alt="Étiquette à lire" hidden><p role="status">Code-barres, QR ou texte imprimé. Lecture sur cet appareil.</p><div data-options></div><button type="button" data-ocr hidden>Lire le texte</button><button type="button" data-manual>Saisie manuelle</button>';
+   dlg.innerHTML='<button type="button" data-close aria-label="Fermer le scanner">×</button><strong>Identifier le PC</strong><p dir="rtl">صوّر اسم الحاسوب أو رقم الموديل (Type / MTM) بوضوح. نحاول إظهار اسم الحاسوب مباشرة، دون عرض الأرقام العشوائية.</p><button type="button" data-live>Caméra guidée</button><label class="mp-file-control" data-photo>Prendre une photo<input type="file" accept="image/*" capture="environment" aria-label="Prendre une photo"></label><div data-camera hidden style="position:relative;margin-top:10px"><video autoplay playsinline muted style="width:100%;display:block;border-radius:10px"></video><div aria-hidden="true" style="position:absolute;inset:25% 6% 25%;border:2px solid #ff8b2a;border-radius:8px;box-shadow:0 0 0 100vmax #0005;pointer-events:none;clip-path:inset(-100px -100px)"></div></div><button type="button" data-capture hidden>Lire la zone cadrée</button><button type="button" data-torch hidden>Lampe</button><label class="mp-file-control" data-file>Choisir une image<input type="file" accept="image/*" aria-label="Choisir une image"></label><img alt="Étiquette à lire" hidden><p role="status">Code-barres, QR ou texte imprimé. Lecture sur cet appareil.</p><div data-options></div><button type="button" data-ocr hidden>Lire le texte</button><button type="button" data-manual>Saisie manuelle</button>';
    document.body.append(dlg);
    const get=s=>dlg.querySelector(s),status=get('[role=status]'),options=get('[data-options]'),img=get('img'),ocr=get('[data-ocr]');
    let url,job=0,worker,stream,torch=false;
    const camera=get("[data-camera]"),video=camera.querySelector("video"),capture=get("[data-capture]"),lamp=get("[data-torch]");
    function closeCamera(){stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;camera.hidden=capture.hidden=lamp.hidden=true;torch=false}
-   get("[data-live]").onclick=async()=>{stop();closeCamera();const id=job;try{if(!navigator.mediaDevices?.getUserMedia)throw Error("camera");const incoming=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});if(id!==job||!dlg.open){incoming.getTracks().forEach(t=>t.stop());return}stream=incoming;video.srcObject=stream;camera.hidden=capture.hidden=false;const track=stream.getVideoTracks()[0];lamp.hidden=!track.getCapabilities?.().torch;status.textContent="Placez uniquement le texte du modèle dans le cadre orange.";}catch{status.textContent="Caméra indisponible. Prenez une photo ou choisissez une image.";get("input[capture]").click()}};
+   get("[data-live]").onclick=async()=>{stop();closeCamera();const id=job;try{if(!navigator.mediaDevices?.getUserMedia)throw Error("camera");const incoming=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});if(id!==job||!dlg.open){incoming.getTracks().forEach(t=>t.stop());return}stream=incoming;video.srcObject=stream;camera.hidden=capture.hidden=false;const track=stream.getVideoTracks()[0];lamp.hidden=!track.getCapabilities?.().torch;status.textContent="Placez uniquement le texte du modèle dans le cadre orange.";}catch{status.textContent="Caméra indisponible. Prenez une photo ou choisissez une image.";}};
    lamp.onclick=async()=>{try{const track=stream?.getVideoTracks()[0];if(!track)return;await track.applyConstraints({advanced:[{torch:!torch}]});torch=!torch}catch{lamp.hidden=true}};
    capture.onclick=()=>{if(!video.videoWidth)return;const canvas=document.createElement("canvas"),w=video.videoWidth,h=video.videoHeight;canvas.width=Math.round(w*.88);canvas.height=Math.round(h*.5);canvas.getContext("2d").drawImage(video,w*.06,h*.25,w*.88,h*.5,0,0,canvas.width,canvas.height);closeCamera();canvas.toBlob(blob=>{if(blob&&dlg.open)read(blob)},"image/jpeg",.95)};
    function stop(){closeCamera();job++;if(url)URL.revokeObjectURL(url);worker?.terminate();worker=null}
@@ -163,19 +163,28 @@
    async function read(file){
     if(!file)return;
     stop();const id=job;options.replaceChildren();ocr.hidden=true;img.hidden=true;
-    status.textContent='Lecture du code…';
+    status.textContent='Photo reçue. Préparation de l’image…';
     try{
-     url=URL.createObjectURL(file);img.src=url;await img.decode();if(job!==id)return;
-     img.hidden=false;
-     const c=document.createElement('canvas'),scale=Math.min(1,3200/Math.max(img.naturalWidth,img.naturalHeight));
-     c.width=Math.round(img.naturalWidth*scale);c.height=Math.round(img.naturalHeight*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+     if(file.size>35*1024*1024)throw Error("Photo trop volumineuse (35 Mo maximum).");
+     url=URL.createObjectURL(file);
+     let source=img,bitmap;
+     try{
+      await bounded(new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=url;if(img.complete&&img.naturalWidth)resolve()}),15000);
+     }catch(e){if(!window.createImageBitmap)throw e;bitmap=await bounded(createImageBitmap(file),15000);source=bitmap}
+     if(job!==id){bitmap?.close();return}
+     img.hidden=source!==img;
+     const width=source.naturalWidth||source.width,height=source.naturalHeight||source.height;
+     if(!width||!height)throw Error("Image vide.");
+     const c=document.createElement('canvas'),scale=Math.min(1,3200/Math.max(width,height));
+     c.width=Math.max(1,Math.round(width*scale));c.height=Math.max(1,Math.round(height*scale));c.getContext('2d').drawImage(source,0,0,c.width,c.height);bitmap?.close();
+     status.textContent="Photo chargée. Lecture du code et du texte…";
      let codeValues=[];
      ocr.onclick=async()=>{
       ocr.hidden=true;status.textContent='Lecture du texte… Le premier chargement peut prendre un moment.';
       try{
        await bounded(load('https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js'),20000);
        if(id!==job)return;
-       const starting=Tesseract.createWorker('eng',1,{logger:m=>{if(id===job&&m.status==='recognizing text')status.textContent='Analyse du modèle · '+Math.round(m.progress*100)+' %'}});
+       const starting=window.Tesseract.createWorker('eng',1,{logger:m=>{if(id===job&&m.status==='recognizing text')status.textContent='Analyse du modèle · '+Math.round(m.progress*100)+' %'}});
        let w;
        try{w=await bounded(starting,45000)}catch(err){starting.then(late=>late.terminate()).catch(()=>{});throw err}if(id!==job){w.terminate();return}
        worker=w;await w.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1"});const result=await bounded(w.recognize(window.MonPanierVision.imageVariant(c,{mode:"gray",target:2400})),40000);
@@ -214,13 +223,13 @@
      const matches=admin&&codeValues.length?await exactModels(codeValues):[];
      if(id!==job||!dlg.open)return;
      ocr.hidden=false;
-     if(admin?matches.length>0:refs.length>0)await choices(refs,codeValues,matches);
+     if(admin?matches.length>0:refs.length>0){const resolved=await choices(refs,codeValues,matches);if(!resolved&&id===job&&dlg.open)await ocr.onclick()}
      else await ocr.onclick();
-    }catch{if(id===job)status.textContent='Image illisible. Essayez une photo JPG ou une saisie manuelle.'}
+    }catch(e){if(id===job)status.textContent='Impossible de lire la photo. '+(e?.message||'Essayez une photo JPG.')+' Vous pouvez réessayer ou saisir le modèle.'}
    }
-   dlg.querySelectorAll('input').forEach((input,i)=>{
-    get(i?'[data-file]':'[data-photo]').onclick=()=>input.click();
-    input.onchange=()=>{read(input.files[0]);input.value=''};
+   dlg.querySelectorAll('input[type=file]').forEach(input=>{
+    input.addEventListener('change',()=>{const file=input.files?.[0];if(file){input.value='';read(file)}else status.textContent='Aucune photo sélectionnée. Réessayez.'});
+    input.addEventListener('cancel',()=>{status.textContent='Capture annulée. Vous pouvez réessayer.'});
    });
    dlg.showModal();
   };
