@@ -83,20 +83,7 @@
   return {reference:name.model,brand:name.brand,model:name.model,reference_kind:"recognized_name",battery:null,screen:null,keyboard:null,source:"",scan_confidence:name.confidence};
  }
  function displayName(row){return window.MonPanierPCModels?.fullName(row)||row.brand+" "+row.model}
- async function codes(canvas){
-  if(window.BarcodeDetector)try{
-   const hits=await new BarcodeDetector().detect(canvas);
-   if(hits.length)return hits.map(h=>h.rawValue.trim());
-  }catch{}
-  await load('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');
-  const z=window.ZXing;
-  const {width,height}=canvas;
-  const pixels=canvas.getContext('2d').getImageData(0,0,width,height).data;
-  const gray=new Uint8ClampedArray(width*height);
-  for(let j=0,k=0;j<gray.length;j++,k+=4)gray[j]=(pixels[k]+2*pixels[k+1]+pixels[k+2])>>2;
-  const bitmap=new z.BinaryBitmap(new z.HybridBinarizer(new z.RGBLuminanceSource(gray,width,height)));
-  try{return [new z.MultiFormatReader().decode(bitmap).getText().trim()]}catch{return []}
- }
+ async function codes(canvas){return await window.MonPanierVision.readCodes(canvas)}
  window.mpScan=function(field,admin=false){
   if(field.parentElement.querySelector('.mp-scan-btn'))return;
   const btn=document.createElement('button');btn.type='button';btn.className='mp-scan-btn';
@@ -208,7 +195,7 @@
       }
       finally{if(id===job){worker?.terminate();worker=null;ocr.hidden=false}}
      };
-     codeValues=await bounded(codes(c),5000).catch(()=>[]);
+     codeValues=await bounded(codes(c),15000).catch(()=>[]);
      if(id!==job)return;
      const refs=[...new Set(codeValues.flatMap(v=>valid(v)?[v]:tokens(v)))];
      const matches=admin&&codeValues.length?await exactModels(codeValues):[];
