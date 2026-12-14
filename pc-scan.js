@@ -12,6 +12,7 @@
  document.head.append(style);
  const valid=x=>x.length>=3&&x.length<=65&&/^[a-z0-9][a-z0-9 ._+/-]*$/i.test(x)&&/\d/.test(x)&&!x.includes('://');
  function tokens(text){
+  text=text.replace(/\b(?:serial(?:\s+(?:no|number))?|s\/n|sn|imei)\s*[:#=.-]?\s*[a-z0-9_-]+/gi,' ');
   return [...new Set(text.split(/[\s,;:=|()[\]{}]+/).map(x=>x.replace(/^[^a-z0-9]+|[^a-z0-9]+$/ig,'')).filter(valid))].sort((a,b)=>Number(/[a-z]/i.test(b))-Number(/[a-z]/i.test(a))).slice(0,30);
  }
  async function codes(canvas){
@@ -21,7 +22,11 @@
   }catch{}
   await load('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js');
   const z=window.ZXing;
-  const bitmap=new z.BinaryBitmap(new z.HybridBinarizer(new z.HTMLCanvasElementLuminanceSource(canvas)));
+  const {width,height}=canvas;
+  const pixels=canvas.getContext('2d').getImageData(0,0,width,height).data;
+  const gray=new Uint8ClampedArray(width*height);
+  for(let j=0,k=0;j<gray.length;j++,k+=4)gray[j]=(pixels[k]+2*pixels[k+1]+pixels[k+2])>>2;
+  const bitmap=new z.BinaryBitmap(new z.HybridBinarizer(new z.RGBLuminanceSource(gray,width,height)));
   try{return [new z.MultiFormatReader().decode(bitmap).getText().trim()]}catch{return []}
  }
  window.mpScan=function(field,admin=false){
@@ -41,6 +46,7 @@
    get('[data-manual]').onclick=()=>{dlg.close();field.focus()};
    function apply(ref){
     if(!field.isConnected||field.disabled)return dlg.close();
+    if(field.value.trim()&&field.value.trim()!==ref&&!confirm('Remplacer la référence actuelle par '+ref+' ?'))return;
     dlg.close();field.value=ref;field.dispatchEvent(new Event('input',{bubbles:true}));
     if(!admin)document.getElementById('resultsHint')?.scrollIntoView({block:'center'});
    }
@@ -50,6 +56,11 @@
     for(const v of values){
      const b=document.createElement('button');b.type='button';b.textContent=v;b.onclick=()=>apply(v);options.append(b);
     }
+   }
+   async function bounded(task,ms){
+    let timer;
+    try{return await Promise.race([task,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("timeout")),ms)})])}
+    finally{clearTimeout(timer)}
    }
    async function read(file){
     if(!file)return;
@@ -63,20 +74,21 @@
      ocr.onclick=async()=>{
       ocr.hidden=true;status.textContent='Lecture du texte… Le premier chargement peut prendre un moment.';
       try{
-       await load('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js');
+       await bounded(load('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js'),20000);
        if(id!==job)return;
-       const w=await Tesseract.createWorker('eng');if(id!==job){w.terminate();return}
-       worker=w;const result=await w.recognize(c);
+       const starting=Tesseract.createWorker('eng');
+       let w;
+       try{w=await bounded(starting,45000)}catch(err){starting.then(late=>late.terminate()).catch(()=>{});throw err}if(id!==job){w.terminate();return}
+       worker=w;const result=await bounded(w.recognize(c),40000);
        if(id===job)choices(tokens(result.data.text));
       }catch{if(id===job)status.textContent='Lecture indisponible. Saisissez le modèle manuellement.'}
       finally{if(id===job){worker?.terminate();worker=null;ocr.hidden=false}}
      };
-     const values=await codes(c).catch(()=>[]);
+     const values=await bounded(codes(c),15000).catch(()=>[]);
      if(id!==job)return;
      ocr.hidden=false;
      const refs=[...new Set(values.flatMap(v=>valid(v)?[v]:tokens(v)))];
-     if(refs.length===1&&!admin&&values.length===1&&refs[0]===values[0])apply(refs[0]);
-     else if(refs.length)choices(refs);
+     if(refs.length)choices(refs);
      else await ocr.onclick();
     }catch{if(id===job)status.textContent='Image illisible. Essayez une photo JPG ou une saisie manuelle.'}
    }
