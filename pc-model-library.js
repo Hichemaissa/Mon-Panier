@@ -1,119 +1,87 @@
 (() => {
  "use strict";
- const field = document.getElementById("p-pc-ref");
- if (!field || !db) return;
-
- const panel = document.createElement("section");
- panel.className = "pc-model-library";
- panel.innerHTML = `
-  <label for="pc-library-search">Bibliothèque des modèles</label>
-  <input id="pc-library-search" type="search" maxlength="80" placeholder="Ex. T480, A514-33, 20L60016GE">
-  <p role="status"></p>
-  <ul></ul>
+ const host=document.getElementById("pc-library-host");
+ if(!host||typeof db==="undefined"||!db)return;
+ const panel=document.createElement("section");
+ panel.className="pc-model-library";
+ panel.innerHTML=`
+  <label for="pc-library-search">Modèle, marque ou référence</label>
+  <div class="pc-search-field"><input id="pc-library-search" type="search" maxlength="80" placeholder="Ex. Acer Aspire 5, A514-33, 20L60016GE" autocomplete="off"></div>
+  <div class="pc-search-actions"><button type="button" data-search>Rechercher</button><button type="button" data-clear>Effacer</button></div>
+  <p role="status" aria-live="polite">Saisissez au moins 2 caractères ou scannez une étiquette.</p>
+  <ul aria-label="Résultats de recherche"></ul>
   <div data-pc-model-details hidden></div>`;
- document.getElementById("computer-fields").append(panel);
-
- const search = panel.querySelector("input");
- const status = panel.querySelector('[role="status"]');
- const results = panel.querySelector("ul");
- const details = panel.querySelector("[data-pc-model-details]");
- const columns = "reference,brand,model,reference_kind,battery,screen,keyboard,source";
- const partFields = [["battery", "Batterie"], ["screen", "Écran"], ["keyboard", "Clavier"]];
- let searchVersion = 0;
- let timer;
-
- const fullName = row => row.model.toLowerCase().startsWith(row.brand.toLowerCase() + " ")
-  ? row.model : row.brand + " " + row.model;
-
- async function exact(references) {
-  const codes = [...new Set(references)].filter(ref => /^[A-Z0-9][A-Z0-9-]{2,64}$/.test(ref));
-  if (!codes.length) return [];
-  try {
-   const {data, error} = await db.from("pc_model_references").select(columns)
-    .in("reference", codes).abortSignal(AbortSignal.timeout(5000));
-   if (error) throw error;
-   return data.map(row => ({ref: row.reference, name: fullName(row), row}));
-  } catch {
-   return [];
-  }
+ host.append(panel);
+ const search=panel.querySelector("input");
+ const status=panel.querySelector('[role="status"]');
+ const results=panel.querySelector("ul");
+ const details=panel.querySelector("[data-pc-model-details]");
+ const columns="reference,brand,model,reference_kind,battery,screen,keyboard,source";
+ const partFields=[["battery","Batterie"],["screen","Écran"],["keyboard","Clavier"]];
+ let version=0,timer;
+ const fullName=row=>row.model.toLowerCase().startsWith(row.brand.toLowerCase()+" ")?row.model:row.brand+" "+row.model;
+ const normalize=value=>String(value??"").normalize("NFKC").trim().toUpperCase().replace(/[‐‑‒–—−]/g,"-");
+ async function exact(references){
+  const codes=[...new Set(references.map(normalize))].filter(ref=>/^[A-Z0-9][A-Z0-9-]{2,64}$/.test(ref)).slice(0,60);
+  if(!codes.length)return [];
+  try{
+   const {data,error}=await db.from("pc_model_references").select(columns).in("reference",codes).abortSignal(AbortSignal.timeout(6000));
+   if(error)throw error;
+   return (data||[]).map(row=>({ref:row.reference,name:fullName(row),row}));
+  }catch{return []}
  }
-
- function show(row) {
-  details.replaceChildren();
-  details.hidden = !row;
-  if (!row) return;
-  const title = document.createElement("strong");
-  title.textContent = fullName(row) + " · " + row.reference;
-  details.append(title);
-  const label = document.createElement("p");
-  label.textContent = row.reference_kind === "series"
-   ? "Série : les pièces peuvent varier selon la configuration."
-   : "Configuration de référence";
-  details.append(label);
-  const specs = document.createElement("dl");
-  for (const [key, name] of partFields) {
-   const term = document.createElement("dt");
-   term.textContent = name;
-   const value = document.createElement("dd");
-   value.textContent = row[key] || "Non documenté";
-   specs.append(term, value);
+ function show(row){
+  details.replaceChildren();details.hidden=!row;
+  if(!row)return;
+  const title=document.createElement("strong");title.textContent=fullName(row)+" · "+row.reference;details.append(title);
+  const warning=document.createElement("p");
+  warning.textContent=row.reference_kind==="series"?"Série : options indicatives, non garanties pour chaque variante. Vérifiez la pièce avant achat.":"Configuration identifiée : caractéristiques d’origine disponibles, pas forcément les numéros FRU exacts.";
+  details.append(warning);
+  const specs=document.createElement("dl");
+  for(const [key,name] of partFields){
+   const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=name;
+   dd.textContent=row[key]||"Non documenté — vérifier la référence sur la pièce";
+   specs.append(dt,dd);
   }
   details.append(specs);
-  if (/^https:\/\//i.test(row.source)) {
-   const link = document.createElement("a");
-   link.href = row.source;
-   link.target = "_blank";
-   link.rel = "noopener noreferrer";
-   link.textContent = "Consulter la fiche source";
-   details.append(link);
+  if(/^https:\/\//i.test(row.source)){
+   const link=document.createElement("a");link.href=row.source;link.target="_blank";link.rel="noopener noreferrer";link.textContent="Consulter la fiche source";details.append(link);
+  }else if(row.source){
+   const source=document.createElement("small");source.textContent="Source : "+row.source;details.append(source);
   }
-
-  if (row.reference_kind === "configuration" && partFields.some(([key]) => row[key])) {
-   factoryPartsByModel.set(row.reference, row);
-   autofillPcParts();
+  if(partFields.some(([key])=>!row[key])){
+   const missing=document.createElement("p");missing.textContent="Fiche incomplète : aucune référence de pièce n’est inventée.";details.append(missing);
   }
  }
-
- search.addEventListener("input", () => {
-  const version = ++searchVersion;
-  clearTimeout(timer);
-  results.replaceChildren();
-  const term = search.value.trim();
-  status.textContent = term.length < 2 ? "" : "Recherche…";
-  if (term.length < 2) return;
-  timer = setTimeout(async () => {
-   try {
-    const {data, error} = await db.rpc("search_pc_model_references", {term})
-     .abortSignal(AbortSignal.timeout(6000));
-    if (version !== searchVersion) return;
-    if (error) throw error;
-    status.textContent = data.length ? "" : "Aucun modèle trouvé.";
-    for (const row of data) {
-     const item = document.createElement("li");
-     const button = document.createElement("button");
-     button.type = "button";
-     button.textContent = row.reference + " · " + fullName(row);
-     button.onclick = () => {
-      field.value = row.reference;
-      field.dispatchEvent(new CustomEvent("input", {bubbles: true, detail: {pcModel: row}}));
-      search.value = "";
-      search.dispatchEvent(new Event("input"));
-     };
-     item.append(button);
-     results.append(item);
-    }
-   } catch {
-    if (version === searchVersion) status.textContent = "Bibliothèque temporairement indisponible. Réessayez.";
+ function choose(row){
+  ++version;clearTimeout(timer);search.value=row.reference;results.replaceChildren();status.textContent="Modèle sélectionné.";show(row);
+ }
+ async function run(term,id){
+  try{
+   const {data,error}=await db.rpc("search_pc_model_references",{term}).abortSignal(AbortSignal.timeout(8000));
+   if(id!==version)return;
+   if(error)throw error;
+   const rows=data||[];
+   status.textContent=rows.length?rows.length+" résultat(s)"+(rows.length===25?" — affinez la recherche si nécessaire.":"."):"Aucun modèle trouvé. Vérifiez la référence ou essayez un nom de série.";
+   const exactRows=rows.filter(row=>normalize(row.reference)===normalize(term));
+   if(exactRows.length===1)show(exactRows[0]);
+   for(const row of rows){
+    const item=document.createElement("li"),button=document.createElement("button");
+    button.type="button";button.textContent=row.reference+" · "+fullName(row)+" · "+(row.reference_kind==="series"?"Série":"Configuration");
+    button.onclick=()=>choose(row);item.append(button);results.append(item);
    }
-  }, 220);
- });
-
- document.getElementById("product-form").addEventListener("reset", () => {
-  ++searchVersion;
-  clearTimeout(timer);
-  results.replaceChildren();
-  status.textContent = "";
-  show(null);
- });
- window.MonPanierPCModels = {exact, show, fullName};
+  }catch{if(id===version)status.textContent="Bibliothèque temporairement indisponible. Réessayez ou vérifiez votre connexion."}
+ }
+ function schedule(immediate=false){
+  const id=++version;clearTimeout(timer);results.replaceChildren();show(null);
+  const term=search.value.trim();
+  if(term.length<2){status.textContent="Saisissez au moins 2 caractères ou scannez une étiquette.";return}
+  status.textContent="Recherche…";
+  if(immediate)run(term,id);else timer=setTimeout(()=>run(term,id),250);
+ }
+ search.addEventListener("input",event=>{if(event.detail?.pcModel)choose(event.detail.pcModel);else schedule()});
+ search.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();schedule(true)}});
+ panel.querySelector("[data-search]").onclick=()=>schedule(true);
+ panel.querySelector("[data-clear]").onclick=()=>{search.value="";schedule();search.focus()};
+ window.MonPanierPCModels={exact,show,fullName};
 })();

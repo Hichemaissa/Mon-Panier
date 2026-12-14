@@ -36,7 +36,6 @@
   return saved;
  }
  async function exactModels(values, manual=false){
-  const saved=savedModels();
   const candidates=new Set();
   for(const value of values){
    let text=normalizeReference(value);
@@ -44,14 +43,7 @@
    if(manual)candidates.add(text);
    else for(const candidate of tokens(text).flatMap(token=>[token,...token.split(/[./?&]/)]))candidates.add(candidate);
   }
-  const remote=await window.MonPanierPCModels?.exact([...candidates])||[];
-  const catalogRefs=new Set(remote.map(match=>match.ref));
-  for(const ref of candidates){
-   if(catalogRefs.has(ref))continue;
-   const names=modelCatalog.get(ref)||saved.get(ref);
-   for(const name of names||[])remote.push({ref,name});
-  }
-  return remote;
+  return await window.MonPanierPCModels?.exact([...candidates])||[];
  }
  async function codes(canvas){
   if(window.BarcodeDetector)try{
@@ -95,9 +87,13 @@
      matches=matches||await exactModels(rawValues);
      if(id!==job||!dlg.open)return;
      if(matches.length===1)return apply(matches[0].ref,matches[0].row);
-     if(matches.length>1)values=[...new Set(matches.map(match=>match.ref))];
+     if(matches.length>1){
+      status.textContent='Plusieurs modèles identifiés. Choisissez la configuration correcte.';
+      for(const match of matches){const b=document.createElement('button');b.type='button';b.textContent=match.ref+' · '+match.name;b.onclick=()=>apply(match.ref,match.row);options.append(b)}
+      return;
+     }
     }
-    status.textContent=values.length?'Choisissez la référence du modèle (pas le numéro de série).':'Aucune référence lisible. Recadrez la photo ou saisissez le modèle.';
+    status.textContent=values.length?'Choisissez un texte à rechercher dans la bibliothèque (pas le numéro de série).':'Aucune référence lisible. Recadrez la photo ou saisissez le modèle.';
     for(const v of values){
      const b=document.createElement('button');b.type='button';b.textContent=v;b.onclick=()=>apply(v);options.append(b);
     }
@@ -153,49 +149,6 @@
    dlg.showModal();
   };
  };
- const adminField=document.getElementById('p-pc-ref');
- if(adminField){
-  const productName=document.getElementById('p-name');
-  const notice=document.createElement('small');
-  notice.style.display='block';
-  notice.setAttribute('role','status');
-  adminField.parentElement.append(notice);
-  let automaticName='', inputVersion=0, lookupTimer;
-  const library=window.MonPanierPCModels;
-  adminField.addEventListener('input',event=>{
-   const version=++inputVersion;
-   clearTimeout(lookupTimer);
-   const ref=normalizeReference(adminField.value);
-   const selected=event.detail?.pcModel;
-   library?.show(null);
-   notice.textContent='';
-   if(productName&&automaticName&&productName.value===automaticName)productName.value='';
-   automaticName='';
-   if(!/^[A-Z0-9][A-Z0-9-]{2,64}$/.test(ref))return;
-   const identify=async()=>{
-    const matches=selected?[{name:library.fullName(selected),row:selected}]:await exactModels([ref],true);
-    if(version!==inputVersion||normalizeReference(adminField.value)!==ref)return;
-    if(matches.length!==1){
-     notice.textContent=matches.length?'Plusieurs modèles correspondent. Ouvrez la bibliothèque pour vérifier.':'Référence inconnue. Essayez une recherche dans la bibliothèque.';
-     return;
-    }
-    const [match]=matches;
-    if(productName&&!productName.value.trim()){
-     productName.value=match.name;
-     automaticName=match.name;
-    }
-    notice.textContent='Modèle identifié : '+match.name;
-    if(match.row)library.show(match.row);
-   };
-   if(selected)identify();
-   else lookupTimer=setTimeout(identify,220);
-  });
-  document.getElementById('product-form')?.addEventListener('reset',()=>{
-   ++inputVersion;
-   clearTimeout(lookupTimer);
-   automaticName='';
-   notice.textContent='';
-  });
-  window.mpScan(adminField,true);
- }
+ const referenceField=document.getElementById('pc-library-search');
+ if(referenceField)window.mpScan(referenceField,true);
 })();
