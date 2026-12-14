@@ -27,7 +27,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <div class="grid"><div class="stat"><span>Produits actifs</span><strong id="count-products">—</strong></div><details class="stat" id="low-stock-details"><summary style="cursor:pointer"><span>Stock faible (1–3)</span><strong id="count-low">—</strong><small>Voir les produits</small></summary><div id="low-stock-list" style="margin-top:12px">Chargement…</div></details><details class="stat" id="out-stock-details"><summary style="cursor:pointer"><span>Rupture de stock</span><strong id="count-out">—</strong><small>Voir les produits</small></summary><div id="out-stock-list" style="margin-top:12px">Chargement…</div></details><div class="stat"><span>Commandes</span><strong id="count-orders">—</strong></div><div class="stat"><span>Montant annuel livré</span><strong id="count-total">—</strong></div></div>
 <div class="flex tabs"><button class="on" data-tab="products">Produits et stock</button><button data-tab="categories">Catégories</button><button data-tab="stock">Stock</button><button data-tab="orders">Commandes</button><button data-tab="settings">Paramètres</button></div>
 <div id="view-products"><div class="panel"><div class="flex between"><h2>Catalogue</h2><button class="primary" id="add">+ Nouveau produit</button><button id="seed-suggestions" type="button" title="Ajouter 2 exemples par catégorie avec prix indicatifs, en brouillon">+ 8 produits suggérés</button></div><div class="flex search-controls"><label>Rechercher<input id="product-search" type="search" placeholder="Nom, catégorie, caractéristiques"></label><label>Catégorie<select id="product-filter"><option value="all">Toutes</option><option value="laptops">PC portables</option><option value="desktops">PC de bureau</option><option value="screens">Écrans</option><option value="accessories">Accessoires</option></select></label></div><div class="scroll"><table><thead><tr><th>Nom</th><th>Catégorie</th><th>Prix</th><th>Stock</th><th>Visible</th><th>Actions</th></tr></thead><tbody id="product-list"></tbody></table></div></div>
-<div class="panel hidden" id="editor"><h2 id="editor-title">Nouveau produit</h2><form id="product-form"><input id="p-id" type="hidden"><div class="fields"><label>Nom<input id="p-name" required maxlength="120"></label><label>Catégorie<select id="p-category"><option value="laptops">PC portables</option><option value="desktops">PC de bureau</option><option value="screens">Écrans</option><option value="accessories">Accessoires</option></select></label><label>Prix (DA)<input id="p-price" required type="number" min="0" step="0.01"></label><label>Ancien prix (DA)<input id="p-old" type="number" min="0" step="0.01"></label><label>Stock<input id="p-stock" type="number" min="0" step="1" required value="0"></label><label>Badge<input id="p-badge" maxlength="60"></label><label style="grid-column:1/-1">Description / caractéristiques<input id="p-specs" maxlength="500"></label><fieldset id="computer-fields" hidden style="grid-column:1/-1;border:1px solid #eed6c0;border-radius:12px;padding:12px;margin:0;min-width:0"><legend>Configuration du PC</legend><div class="fields"><label>Génération du processeur<input id="p-generation" maxlength="60" placeholder="Ex. 12e génération"></label><label>RAM<input id="p-ram" maxlength="60" placeholder="Ex. 16 Go DDR4"></label><label>Stockage<input id="p-storage" maxlength="100" placeholder="Ex. SSD 512 Go"></label><label>Batterie réf<input id="p-battery" maxlength="65" placeholder="Référence sur la pièce"></label><label>Écran réf<input id="p-screen" maxlength="65" placeholder="Référence sur la pièce"></label><label>Clavier réf<input id="p-keyboard" maxlength="65" placeholder="Référence sur la pièce"></label></div></fieldset><label>Adresse image HTTPS<input id="p-image" type="url"></label><label>Ou image principale<input id="p-upload" type="file" accept="image/jpeg,image/png,image/webp"></label><label>Publier<select id="p-active"><option value="true">Oui</option><option value="false">Non</option></select></label></div>
+<div class="panel hidden" id="editor"><h2 id="editor-title">Nouveau produit</h2><form id="product-form"><input id="p-id" type="hidden"><div class="fields"><label>Nom<input id="p-name" required maxlength="120"></label><label>Catégorie<select id="p-category"><option value="laptops">PC portables</option><option value="desktops">PC de bureau</option><option value="screens">Écrans</option><option value="accessories">Accessoires</option></select></label><label>Prix (DA)<input id="p-price" required type="number" min="0" step="0.01"></label><label>Ancien prix (DA)<input id="p-old" type="number" min="0" step="0.01"></label><label>Stock<input id="p-stock" type="number" min="0" step="1" required value="0"></label><label>Badge<input id="p-badge" maxlength="60"></label><label style="grid-column:1/-1">Description / caractéristiques<input id="p-specs" maxlength="500"></label><fieldset id="computer-fields" hidden style="grid-column:1/-1;border:1px solid #eed6c0;border-radius:12px;padding:12px;margin:0;min-width:0"><legend>Configuration du PC</legend><div class="fields"><label>Génération du processeur<input id="p-generation" maxlength="60" placeholder="Ex. 12e génération"></label><label>RAM<input id="p-ram" maxlength="60" placeholder="Ex. 16 Go DDR4"></label><label>Stockage<input id="p-storage" maxlength="100" placeholder="Ex. SSD 512 Go"></label><div><label for="p-pc-ref">Référence modèle PC</label><input id="p-pc-ref" maxlength="65" placeholder="Modèle / MTM, sans S/N"></div><label>Batterie réf<input id="p-battery" maxlength="65" placeholder="Référence sur la pièce"></label><label>Écran réf<input id="p-screen" maxlength="65" placeholder="Référence sur la pièce"></label><label>Clavier réf<input id="p-keyboard" maxlength="65" placeholder="Référence sur la pièce"></label></div></fieldset><label>Adresse image HTTPS<input id="p-image" type="url"></label><label>Ou image principale<input id="p-upload" type="file" accept="image/jpeg,image/png,image/webp"></label><label>Publier<select id="p-active"><option value="true">Oui</option><option value="false">Non</option></select></label></div>
 <div class="warning hidden" id="gallery-notice">Pour activer les albums de photos, exécutez <code>supabase/migration-product-gallery.sql</code> dans Supabase SQL Editor. Les autres fonctions du catalogue continuent de marcher.</div>
 <div class="fields">
 <label>Autres photos du même produit (2 à 12) <input id="p-gallery-upload" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
@@ -130,9 +130,9 @@ function readComputerSpecs(p){
  const result={description:raw,generation:"",ram:"",storage:""};
  if(!isComputerCategory(p?.category))return result;
  const parts=raw.split("•").map(v=>v.trim()).filter(Boolean),description=[];
- const labels={"génération":"generation","ram":"ram","stockage":"storage","batterie réf":"battery","écran réf":"screen","clavier réf":"keyboard"};
+ const labels={"génération":"generation","ram":"ram","stockage":"storage","modèle pc":"pcRef","batterie réf":"battery","écran réf":"screen","clavier réf":"keyboard"};
  for(const part of parts){
-  const m=part.match(/^(Génération|RAM|Stockage|Batterie réf|Écran réf|Clavier réf)\s*:\s*(.+)$/i);
+  const m=part.match(/^(Génération|RAM|Stockage|Modèle PC|Batterie réf|Écran réf|Clavier réf)\s*:\s*(.+)$/i);
   if(m){result[labels[m[1].toLowerCase()]]=m[2].trim();continue}
   description.push(part);
  }
@@ -154,7 +154,7 @@ function syncComputerFields(){
 function buildProductSpecs(category){
  const description=$("#p-specs").value.trim();
  if(!isComputerCategory(category))return description;
- const values=[["Génération","#p-generation"],["RAM","#p-ram"],["Stockage","#p-storage"],["Batterie réf","#p-battery"],["Écran réf","#p-screen"],["Clavier réf","#p-keyboard"]].map(([label,selector])=>[label,$(selector).value.trim().replace(/•/g,"/")]).filter(([,value])=>value);
+ const values=[["Génération","#p-generation"],["RAM","#p-ram"],["Stockage","#p-storage"],["Modèle PC","#p-pc-ref"],["Batterie réf","#p-battery"],["Écran réf","#p-screen"],["Clavier réf","#p-keyboard"]].map(([label,selector])=>[label,$(selector).value.trim().replace(/•/g,"/")]).filter(([,value])=>value);
  return [description,...values.map(([label,value])=>label+" : "+value)].filter(Boolean).join(" • ");
 }
 $("#p-category").addEventListener("change",syncComputerFields);
@@ -170,6 +170,7 @@ $("#p-old").value=p?.old_price??"";
 $("#p-stock").value=p?.stock??0;
 $("#p-badge").value=p?.badge||"";
 const pc=readComputerSpecs(p);
+$("#p-pc-ref").value=pc.pcRef||"";
 $("#p-battery").value=pc.battery||"";
 $("#p-screen").value=pc.screen||"";
 $("#p-keyboard").value=pc.keyboard||"";
@@ -384,5 +385,5 @@ $("#category-form").onsubmit=async e=>{
 };
 
 start().catch(e=>notify(e.message,true));
-</script><script src="./branding.js"></script>
+</script><script src="./pc-scan.js?v=1"></script><script src="./branding.js"></script>
 </body></html>
