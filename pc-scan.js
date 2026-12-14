@@ -100,7 +100,7 @@
  window.mpScan=function(field,admin=false){
   if(field.parentElement.querySelector('.mp-scan-btn'))return;
   const btn=document.createElement('button');btn.type='button';btn.className='mp-scan-btn';
-  btn.textContent='▥  Identifier le PC (Vision V12)';field.after(btn);
+  btn.textContent='▥  Identifier le PC (Vision V13)';field.after(btn);
   btn.onclick=()=>{
    if(field.disabled)return;
    const dlg=document.createElement('dialog');dlg.className='mp-reader';dlg.setAttribute('aria-label','Scanner la référence');
@@ -120,7 +120,10 @@
    function apply(ref,row){
     if(!field.isConnected||field.disabled)return dlg.close();
     if(!admin&&field.value.trim()&&field.value.trim()!==ref&&!confirm('Remplacer la référence actuelle par '+ref+' ?'))return;
-    dlg.close();field.value=ref;field.dispatchEvent(new CustomEvent('input',{bubbles:true,detail:{pcModel:row}}));
+    dlg.close();field.value=ref;
+    if(admin&&row&&typeof window.MonPanierPCModels?.acceptScan==="function"){
+     window.MonPanierPCModels.acceptScan(row);
+    }else field.dispatchEvent(new CustomEvent('input',{bubbles:true,detail:{pcModel:row}}));
     if(!admin)document.getElementById('resultsHint')?.scrollIntoView({block:'center'});
    }
    async function choices(values,rawValues=values,matches=null){
