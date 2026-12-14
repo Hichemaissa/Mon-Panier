@@ -47,5 +47,38 @@ function imageVariant(source,{x=0,y=0,w=1,h=1,mode="gray",target=1900}={}){
  }
  ctx.putImageData(img,0,0);return canvas;
 }
-window.MonPanierVision={candidates,match,imageVariant};
+
+let barcodeLoading;
+function loadBarcodeEngine(){
+ if(window.ZXing)return Promise.resolve(window.ZXing);
+ if(!barcodeLoading)barcodeLoading=new Promise((resolve,reject)=>{
+  const script=document.createElement("script");script.src="https://cdn.jsdelivr.net/npm/@zxing/library@0.23.0/umd/index.min.js";
+  script.onload=()=>window.ZXing?resolve(window.ZXing):reject(Error("ZXing indisponible"));
+  script.onerror=()=>{script.remove();barcodeLoading=null;reject(Error("ZXing indisponible"))};document.head.append(script);
+ }).catch(e=>{barcodeLoading=null;throw e});
+ return barcodeLoading;
+}
+function rotate(source,degrees){
+ const out=document.createElement("canvas"),swap=degrees%180!==0;out.width=swap?source.height:source.width;out.height=swap?source.width:source.height;
+ const ctx=out.getContext("2d");ctx.translate(out.width/2,out.height/2);ctx.rotate(degrees*Math.PI/180);ctx.drawImage(source,-source.width/2,-source.height/2);return out;
+}
+async function readCodes(canvas){
+ const found=new Set();
+ if(window.BarcodeDetector)try{for(const hit of await new BarcodeDetector().detect(canvas))if(hit.rawValue)found.add(hit.rawValue.trim())}catch(_){}
+ try{
+  const z=await loadBarcodeEngine();
+  const hints=new Map();hints.set(z.DecodeHintType.TRY_HARDER,true);
+  for(const source of [canvas,rotate(canvas,90),rotate(canvas,180)]){
+   const {width,height}=source,pixels=source.getContext("2d").getImageData(0,0,width,height).data;
+   const gray=new Uint8ClampedArray(width*height);
+   for(let j=0,k=0;j<gray.length;j++,k+=4)gray[j]=(pixels[k]+2*pixels[k+1]+pixels[k+2])>>2;
+   const reader=new z.MultiFormatReader();reader.setHints(hints);
+   try{const result=reader.decodeWithState(new z.BinaryBitmap(new z.HybridBinarizer(new z.RGBLuminanceSource(gray,width,height))));if(result?.getText())found.add(result.getText().trim())}catch(_){}
+   if(found.size)break;
+  }
+ }catch(_){}
+ return [...found];
+}
+
+window.MonPanierVision={candidates,match,imageVariant,rotate,readCodes};
 })();
