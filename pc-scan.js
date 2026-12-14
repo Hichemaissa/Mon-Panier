@@ -35,18 +35,23 @@
   }
   return saved;
  }
- function exactModels(values){
+ async function exactModels(values, manual=false){
   const saved=savedModels();
-  const matches=new Map();
+  const candidates=new Set();
   for(const value of values){
    let text=normalizeReference(value);
    try{text=normalizeReference(decodeURIComponent(value))}catch{}
-   for(const candidate of tokens(text).flatMap(token=>[token,...token.split(/[./?&]/)])){
-    const names=modelCatalog.get(candidate)||saved.get(candidate);
-    if(names)matches.set(candidate,names);
-   }
+   if(manual)candidates.add(text);
+   else for(const candidate of tokens(text).flatMap(token=>[token,...token.split(/[./?&]/)]))candidates.add(candidate);
   }
-  return [...matches].flatMap(([ref,names])=>[...names].map(name=>({ref,name})));
+  const remote=await window.MonPanierPCModels?.exact([...candidates])||[];
+  const catalogRefs=new Set(remote.map(match=>match.ref));
+  for(const ref of candidates){
+   if(catalogRefs.has(ref))continue;
+   const names=modelCatalog.get(ref)||saved.get(ref);
+   for(const name of names||[])remote.push({ref,name});
+  }
+  return remote;
  }
  async function codes(canvas){
   if(window.BarcodeDetector)try{
@@ -77,17 +82,19 @@
    dlg.onclose=()=>{stop();dlg.remove()};
    get('[data-close]').onclick=()=>dlg.close();
    get('[data-manual]').onclick=()=>{dlg.close();field.focus()};
-   function apply(ref){
+   function apply(ref,row){
     if(!field.isConnected||field.disabled)return dlg.close();
     if(!admin&&field.value.trim()&&field.value.trim()!==ref&&!confirm('Remplacer la référence actuelle par '+ref+' ?'))return;
-    dlg.close();field.value=ref;field.dispatchEvent(new Event('input',{bubbles:true}));
+    dlg.close();field.value=ref;field.dispatchEvent(new CustomEvent('input',{bubbles:true,detail:{pcModel:row}}));
     if(!admin)document.getElementById('resultsHint')?.scrollIntoView({block:'center'});
    }
-   function choices(values,rawValues=values){
+   async function choices(values,rawValues=values,matches=null){
+    const id=job;
     options.replaceChildren();
     if(admin){
-     const matches=exactModels(rawValues);
-     if(matches.length===1)return apply(matches[0].ref);
+     matches=matches||await exactModels(rawValues);
+     if(id!==job||!dlg.open)return;
+     if(matches.length===1)return apply(matches[0].ref,matches[0].row);
      if(matches.length>1)values=[...new Set(matches.map(match=>match.ref))];
     }
     status.textContent=values.length?'Choisissez la référence du modèle (pas le numéro de série).':'Aucune référence lisible. Recadrez la photo ou saisissez le modèle.';
@@ -119,11 +126,11 @@
        let w;
        try{w=await bounded(starting,45000)}catch(err){starting.then(late=>late.terminate()).catch(()=>{});throw err}if(id!==job){w.terminate();return}
        worker=w;const result=await bounded(w.recognize(c),40000);
-       if(id===job)choices([...new Set([...tokens(result.data.text),...codeValues.filter(valid)])],[result.data.text,...codeValues]);
+       if(id===job)await choices([...new Set([...tokens(result.data.text),...codeValues.filter(valid)])],[result.data.text,...codeValues]);
       }catch{
        if(id===job){
         const candidates=codeValues.filter(valid);
-        if(candidates.length)choices(candidates,codeValues);
+        if(candidates.length)await choices(candidates,codeValues);
         else status.textContent='Lecture indisponible. Saisissez le modèle manuellement.';
        }
       }
@@ -131,9 +138,11 @@
      };
      codeValues=await bounded(codes(c),15000).catch(()=>[]);
      if(id!==job)return;
-     ocr.hidden=false;
      const refs=[...new Set(codeValues.flatMap(v=>valid(v)?[v]:tokens(v)))];
-     if(admin?exactModels(codeValues).length>0:refs.length>0)choices(refs,codeValues);
+     const matches=admin&&codeValues.length?await exactModels(codeValues):[];
+     if(id!==job||!dlg.open)return;
+     ocr.hidden=false;
+     if(admin?matches.length>0:refs.length>0)await choices(refs,codeValues,matches);
      else await ocr.onclick();
     }catch{if(id===job)status.textContent='Image illisible. Essayez une photo JPG ou une saisie manuelle.'}
    }
@@ -151,18 +160,39 @@
   notice.style.display='block';
   notice.setAttribute('role','status');
   adminField.parentElement.append(notice);
-  let automaticName='';
-  adminField.addEventListener('input',()=>{
+  let automaticName='', inputVersion=0, lookupTimer;
+  const library=window.MonPanierPCModels;
+  adminField.addEventListener('input',event=>{
+   const version=++inputVersion;
+   clearTimeout(lookupTimer);
    const ref=normalizeReference(adminField.value);
-   const matches=exactModels([ref]).filter(match=>match.ref===ref);
-   const match=matches.length===1?matches[0]:null;
-   if(productName&&(!productName.value.trim()||automaticName&&productName.value===automaticName)){
-    productName.value=match?.name||'';
-    automaticName=productName.value;
-   }
-   notice.textContent=match?'Modèle identifié : '+match.name:'';
+   const selected=event.detail?.pcModel;
+   library?.show(null);
+   notice.textContent='';
+   if(productName&&automaticName&&productName.value===automaticName)productName.value='';
+   automaticName='';
+   if(!/^[A-Z0-9][A-Z0-9-]{2,64}$/.test(ref))return;
+   const identify=async()=>{
+    const matches=selected?[{name:library.fullName(selected),row:selected}]:await exactModels([ref],true);
+    if(version!==inputVersion||normalizeReference(adminField.value)!==ref)return;
+    if(matches.length!==1){
+     notice.textContent=matches.length?'Plusieurs modèles correspondent. Ouvrez la bibliothèque pour vérifier.':'Référence inconnue. Essayez une recherche dans la bibliothèque.';
+     return;
+    }
+    const [match]=matches;
+    if(productName&&!productName.value.trim()){
+     productName.value=match.name;
+     automaticName=match.name;
+    }
+    notice.textContent='Modèle identifié : '+match.name;
+    if(match.row)library.show(match.row);
+   };
+   if(selected)identify();
+   else lookupTimer=setTimeout(identify,220);
   });
   document.getElementById('product-form')?.addEventListener('reset',()=>{
+   ++inputVersion;
+   clearTimeout(lookupTimer);
    automaticName='';
    notice.textContent='';
   });
