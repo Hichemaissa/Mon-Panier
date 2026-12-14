@@ -5,8 +5,8 @@
 "use strict";
 const cfg=window.MONPANIER_SUPABASE||{};
 if(!cfg.url||!cfg.anonKey||!window.supabase){
- // Show demo products even if Supabase configuration or CDN is unavailable.
- STARTER_PRODUCTS.splice(0,STARTER_PRODUCTS.length);state.custom=[];renderProducts();renderCart();
+ state.catalogStatus="unavailable";
+ state.custom=[];renderProducts();renderCart();
  return;
 }
 const db=window.supabase.createClient(cfg.url,cfg.anonKey);
@@ -14,7 +14,7 @@ window.MonPanierStorefrontDb=db;
 // One in-flight public settings request shared by catalogue and footer.
 window.MonPanierShopSettings=Promise.resolve(db.from("shop_settings").select("phone,whatsapp,facebook_url,instagram_url,tiktok_url,show_facebook,show_instagram,show_tiktok,show_whatsapp,footer_address,footer_hours,footer_text,header_logo_url,footer_logo_url,header_logo_width,footer_logo_width").eq("id",1).maybeSingle());
 const shopOriginalPhone=state.phone;
-function showDisplayFallback(){STARTER_PRODUCTS.splice(0,STARTER_PRODUCTS.length);state.custom=[];renderProducts();renderCart();}
+function showDisplayFallback(){state.catalogStatus="unavailable";state.custom=[];renderProducts();renderCart();}
 
 // Category slugs remain open-ended: every active category created in admin is shown.
 function normalizeCategory(value){
@@ -45,7 +45,7 @@ function renderCategoryLinks(categories){
  const label=document.createElement("span");label.textContent=c.name;link.append(label);const arrow=document.createElement("span");arrow.className="front-category-arrow";arrow.setAttribute("aria-hidden","true");arrow.textContent="›";link.append(arrow);cards.appendChild(link)}}
 }
 async function loadDynamicCategories(){
- const {data,error}=await db.from("categories").select("name,slug,image_url").eq("is_active",true).order("sort_order").order("name");
+ const {data,error}=await db.from("categories").select("name,slug,image_url").eq("is_active",true).order("sort_order").order("name").abortSignal(AbortSignal.timeout(12000));
  if(error){console.warn("Catégories non activées",error.message);return}
  const categories=(data||[]).filter(c=>c.slug&&c.name);
  categories.forEach(c=>{categoryNames[c.slug]=c.name});
@@ -57,12 +57,13 @@ function alertError(message){toast(message||"Une erreur est survenue.")}
 async function refreshCatalog(){
  try{
   const categoriesPromise=loadDynamicCategories().catch(error=>console.warn("Catégories non activées",error));
-  const [prod,settings]=await Promise.all([
-   db.from("products").select("id,category,name,specs,price,old_price,badge,art,color,glow,image_url,image_urls,stock,is_active").eq("is_active",true).order("created_at",{ascending:false}),
-   window.MonPanierShopSettings.then(result=>result.error?db.from("shop_settings").select("whatsapp").eq("id",1).maybeSingle():result)
-  ]);
+  const columns="id,category,name,specs,price,old_price,badge,art,color,glow,image_url,stock";
+  const query=gallery=>db.from("products").select(columns+(gallery?",image_urls":""))
+   .eq("is_active",true).order("created_at",{ascending:false}).abortSignal(AbortSignal.timeout(12000));
+  let prod=await query(true);
+  if(prod.error&&["42703","PGRST204"].includes(prod.error.code))prod=await query(false);
   if(prod.error)throw prod.error;
-  if(settings.error)console.warn("Paramètres indisponibles",settings.error.message);
+
   // Remove all demonstration products in database mode.
   STARTER_PRODUCTS.splice(0,STARTER_PRODUCTS.length);
   state.custom=(prod.data||[]).map(p=>({
@@ -76,7 +77,12 @@ async function refreshCatalog(){
 
   categoryNames.screens=categoryNames.screens||"Écrans";
   // Gallery URLs are already included in the primary product query.
-  state.phone=settings.data?.whatsapp||shopOriginalPhone;
+  window.MonPanierShopSettings.then(result=>result.error
+   ? db.from("shop_settings").select("whatsapp").eq("id",1).maybeSingle()
+   : result).then(({data})=>{
+   const phone=String(data?.whatsapp||"");
+   state.phone=/^\d{9,15}$/.test(phone)?phone:shopOriginalPhone;
+  }).catch(()=>{});
   const activeCategories=await categoriesPromise;
   if(activeCategories)state.custom=state.custom.filter(p=>activeCategories.has(p.category));
   // Synchroniser la photo de la fiche mise en avant avec le vrai produit.
@@ -113,6 +119,7 @@ async function refreshCatalog(){
   if(document.querySelector("#catLaptop"))document.querySelector("#catLaptop").innerHTML='<span style="font-size:64px">💻</span>';
   if(document.querySelector("#catDesktop"))document.querySelector("#catDesktop").innerHTML='<span style="font-size:64px">🖥️</span>';
   if(document.querySelector("#catAccessory"))document.querySelector("#catAccessory").innerHTML='<span style="font-size:64px">⌨️</span>';
+  state.catalogStatus="ready";
   renderProducts();renderCart();
   // All catalog changes happen in /admin.html, not in public local settings.
   const form=document.querySelector("#newProductForm");if(form)form.closest("div[style]")?.remove();
@@ -121,7 +128,7 @@ async function refreshCatalog(){
   if(settingsForm)settingsForm.closest(".dialog")?.classList.add("hidden"); // no public shop phone overrides
   const btns=document.querySelectorAll('[data-action="settings"]');btns.forEach(b=>b.style.display="none");
   document.dispatchEvent(new Event("monpanier:catalog-ready"));
-  toast("Catalogue synchronisé ✓");
+
  }catch(error){console.error("Supabase catalog:",error);showDisplayFallback();toast("Catalogue temporairement indisponible. Réessayez plus tard.");}
 }
 const curtain=document.createElement("div");

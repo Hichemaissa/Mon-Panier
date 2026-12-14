@@ -12,10 +12,10 @@
  document.head.append(style);
  const valid=x=>x.length>=3&&x.length<=65&&/^[a-z0-9][a-z0-9 ._+/-]*$/i.test(x)&&/\d/.test(x)&&!x.includes('://');
  function tokens(text){
-  text=text.replace(/\b(?:serial(?:\s+(?:no|number))?|s\/n|sn|imei)\s*[:#=.-]?\s*[a-z0-9_-]+/gi,' ');
+  text=text.replace(/\b(?:serial(?:\s+(?:no|number))?|s\/n|snid|sn|imei)\s*[:#=.-]?\s*[a-z0-9_-]+/gi,' ');
   return [...new Set(text.split(/[\s,;:=|()[\]{}]+/).map(x=>x.replace(/^[^a-z0-9]+|[^a-z0-9]+$/ig,'')).filter(valid))].sort((a,b)=>Number(/[a-z]/i.test(b))-Number(/[a-z]/i.test(a))).slice(0,30);
  }
- const normalizeReference=value=>value.normalize('NFKC').toUpperCase().replace(/[‐‑‒–—−]/g,'-');
+ const normalizeReference=value=>value.trim().normalize('NFKC').toUpperCase().replace(/[‐‑‒–—−]/g,'-');
  const modelCatalog=new Map([['20L60016GE',new Set(['Lenovo ThinkPad T480'])]]);
  for(const [name] of window.acerDB?.data||[]){
   const code=/\(([A-Z0-9]+(?:-[A-Z0-9]+)*)\)\s*$/i.exec(name)?.[1];
@@ -24,13 +24,25 @@
   if(!modelCatalog.has(ref))modelCatalog.set(ref,new Set());
   modelCatalog.get(ref).add('Acer '+name);
  }
+ function savedModels(){
+  const saved=new Map();
+  if(typeof store==="undefined"||typeof readComputerSpecs!=="function")return saved;
+  for(const product of store.products){
+   const ref=normalizeReference(readComputerSpecs(product).pcRef||"");
+   if(!/^[A-Z0-9][A-Z0-9-]{3,64}$/.test(ref)||!/[A-Z]/.test(ref)||!/\d/.test(ref)||!product.name?.trim())continue;
+   if(!saved.has(ref))saved.set(ref,new Set());
+   saved.get(ref).add(product.name.trim());
+  }
+  return saved;
+ }
  function exactModels(values){
+  const saved=savedModels();
   const matches=new Map();
   for(const value of values){
    let text=normalizeReference(value);
    try{text=normalizeReference(decodeURIComponent(value))}catch{}
    for(const candidate of tokens(text).flatMap(token=>[token,...token.split(/[./?&]/)])){
-    const names=modelCatalog.get(candidate);
+    const names=modelCatalog.get(candidate)||saved.get(candidate);
     if(names)matches.set(candidate,names);
    }
   }
@@ -97,6 +109,7 @@
      img.hidden=false;
      const c=document.createElement('canvas'),scale=Math.min(1,2400/Math.max(img.naturalWidth,img.naturalHeight));
      c.width=Math.round(img.naturalWidth*scale);c.height=Math.round(img.naturalHeight*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+     let codeValues=[];
      ocr.onclick=async()=>{
       ocr.hidden=true;status.textContent='Lecture du texte… Le premier chargement peut prendre un moment.';
       try{
@@ -106,15 +119,21 @@
        let w;
        try{w=await bounded(starting,45000)}catch(err){starting.then(late=>late.terminate()).catch(()=>{});throw err}if(id!==job){w.terminate();return}
        worker=w;const result=await bounded(w.recognize(c),40000);
-       if(id===job)choices(tokens(result.data.text),[result.data.text]);
-      }catch{if(id===job)status.textContent='Lecture indisponible. Saisissez le modèle manuellement.'}
+       if(id===job)choices([...new Set([...tokens(result.data.text),...codeValues.filter(valid)])],[result.data.text,...codeValues]);
+      }catch{
+       if(id===job){
+        const candidates=codeValues.filter(valid);
+        if(candidates.length)choices(candidates,codeValues);
+        else status.textContent='Lecture indisponible. Saisissez le modèle manuellement.';
+       }
+      }
       finally{if(id===job){worker?.terminate();worker=null;ocr.hidden=false}}
      };
-     const values=await bounded(codes(c),15000).catch(()=>[]);
+     codeValues=await bounded(codes(c),15000).catch(()=>[]);
      if(id!==job)return;
      ocr.hidden=false;
-     const refs=[...new Set(values.flatMap(v=>valid(v)?[v]:tokens(v)))];
-     if(refs.length||admin&&exactModels(values).length)choices(refs,values);
+     const refs=[...new Set(codeValues.flatMap(v=>valid(v)?[v]:tokens(v)))];
+     if(admin?exactModels(codeValues).length>0:refs.length>0)choices(refs,codeValues);
      else await ocr.onclick();
     }catch{if(id===job)status.textContent='Image illisible. Essayez une photo JPG ou une saisie manuelle.'}
    }
@@ -134,7 +153,8 @@
   adminField.parentElement.append(notice);
   let automaticName='';
   adminField.addEventListener('input',()=>{
-   const matches=exactModels([adminField.value]);
+   const ref=normalizeReference(adminField.value);
+   const matches=exactModels([ref]).filter(match=>match.ref===ref);
    const match=matches.length===1?matches[0]:null;
    if(productName&&(!productName.value.trim()||automaticName&&productName.value===automaticName)){
     productName.value=match?.name||'';

@@ -498,6 +498,7 @@ main #promoSlider .live-count{bottom:4px;right:16px}
  width:100%!important;height:100%!important;display:block;object-fit:cover!important;object-position:center!important;padding:0!important;
 }
 </style>
+<link rel="stylesheet" href="./catalog-controls.css">
 </head>
 <body>
 <div class="announcement">CATALOGUE DÉMONSTRATION · PRODUITS ET PRIX INDICATIFS</div>
@@ -592,10 +593,14 @@ main #promoSlider .live-count{bottom:4px;right:16px}
   </div>
 </section>
 <section class="container section products-wrap" id="products">
-  <div class="section-head"><div><div class="eyebrow">BOUTIQUE</div><h2>Nos produits</h2><p class="section-sub" id="resultsHint">Catalogue de démonstration</p></div></div>
+  <div class="section-head"><div><div class="eyebrow">BOUTIQUE</div><h2>Nos produits</h2><p class="section-sub" id="resultsHint" role="status" aria-atomic="true">Chargement du catalogue…</p></div></div>
   <div class="shop-layout categories-closed" id="shopLayout">
   <div class="shop-main">
-  <div class="toolbar">
+  <div class="toolbar catalog-toolbar">
+    <label class="catalog-search">Chercher dans le catalogue
+      <input type="search" id="catalogSearch" maxlength="120" placeholder="Ex. Lenovo T480, 20L60016GE, écran USB-C">
+    </label>
+    <label class="catalog-stock"><input type="checkbox" id="inStockOnly"> En stock</label>
     <div class="filters" id="filterButtons" role="group" aria-label="Filtrer les produits" hidden>
       <button class="filter active" data-category="all">Tous les produits</button>
       <button class="filter" data-category="laptops">💻 PC portables</button>
@@ -680,10 +685,10 @@ main #promoSlider .live-count{bottom:4px;right:16px}
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script defer src="./home-catalog.js?v=parts-11"></script>
+<script defer src="./home-catalog.js?v=catalog-12"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script defer src="./supabase/config.js"></script>
-<script defer src="./supabase/storefront.js?v=published-8"></script>
+<script defer src="./supabase/storefront.js?v=catalog-9"></script>
 <script defer src="./branding.js"></script>
 <script defer src="./product-pages.js"></script>
 <script defer src="./home-promotions.js?v=20261201-speed"></script>

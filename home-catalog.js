@@ -16,9 +16,10 @@ const $=(sel,root=document)=>root.querySelector(sel);
 const $$=(sel,root=document)=>Array.from(root.querySelectorAll(sel));
 function read(key,fallback){try{const v=JSON.parse(localStorage.getItem(key));return v??fallback}catch{return fallback}}
 function write(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch{}}
-const requestedCategory=new URLSearchParams(location.search).get("categorie");
+const requestedCategoryParams=new URLSearchParams(location.search);
+const requestedCategory=requestedCategoryParams.get("categorie");
 const initialCategory=requestedCategory&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(requestedCategory)?requestedCategory:"all";
-const state={cat:initialCategory,sort:"default",query:"",favoritesOnly:false,cart:read("monpanier-cart",{}),favorites:new Set(read("monpanier-likes",[])),phone:read("monpanier-phone","213560283892"),custom:read("monpanier-custom",[])};
+const state={cat:initialCategory,sort:"default",query:(requestedCategoryParams.get("q")||"").slice(0,120),inStockOnly:false,catalogStatus:"loading",favoritesOnly:false,cart:read("monpanier-cart",{}),favorites:new Set(read("monpanier-likes",[])),phone:read("monpanier-phone","213560283892"),custom:read("monpanier-custom",[])};
 const categoryNames={laptops:"PC portables",desktops:"PC de bureau",screens:"Écrans",accessories:"Accessoires",printers:"Imprimantes",resellers:"Espace Revendeur"};
 // Fixed sample catalog remains available if the live API returns partial results.
 const CATEGORY_SAMPLES=STARTER_PRODUCTS.map(p=>({...p}));
@@ -148,7 +149,7 @@ function syncPartSearch(){
   box.style.cssText="background:linear-gradient(115deg,var(--aqua),#ffb15f);color:var(--ink);padding:clamp(16px,3vw,32px);border-radius:18px;margin:16px 0;grid-column:1/-1";
   box.innerHTML='<label for="parts-ref" style="font-size:23px;font-weight:750">Pièces des PC publiés</label><p dir="rtl" style="color:var(--ink);margin:10px 0">الشاشة والكلافي والبطارية حسب إعلانات الحواسيب المنشورة فقط</p><input id="parts-ref" type="search" placeholder="Modèle ou référence…" style="width:100%;box-sizing:border-box;padding:15px;border-radius:12px;border:none;font-size:16px;background:white;color:var(--ink)">';
   const field=box.querySelector("input");
-  field.oninput=()=>{state.query=field.value;$("#searchDesktop").value=$("#searchMobile").value=field.value;renderProducts()};
+  field.oninput=()=>{setCatalogQuery(field.value);renderProducts()};
   for(const label of brands){
    const btn=document.createElement("button");
    btn.type="button";btn.textContent=label;
@@ -161,23 +162,63 @@ function syncPartSearch(){
  const input=box.querySelector("input");
  if(input.value!==state.query)input.value=state.query;
 }
+const searchSelectors=["#searchDesktop","#searchMobile","#catalogSearch"];
+const searchText=value=>String(value??"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase();
+function matchesCatalogQuery(query,text){
+ const normalized=searchText(text);
+ return (searchText(query).match(/[\p{L}\p{N}]+/gu)||[]).every(word=>normalized.includes(word));
+}
+function setCatalogQuery(value){
+ state.query=value.slice(0,120);
+ for(const selector of searchSelectors){
+  const input=$(selector);
+  if(input.value!==state.query)input.value=state.query;
+ }
+}
+function updateCatalogURL(){
+ const url=new URL(location.href);
+ if(state.cat==="all")url.searchParams.delete("categorie");else url.searchParams.set("categorie",state.cat);
+ if(state.query.trim())url.searchParams.set("q",state.query.trim());else url.searchParams.delete("q");
+ url.hash="products";
+ history.replaceState(null,"",url);
+}
 function renderProducts(){
  syncPartSearch();
  const q=state.query.trim().toLowerCase();
- let arr=allProducts().filter(p=>(state.cat==="all"||p.category===state.cat)&&(!state.favoritesOnly||state.favorites.has(p.id))&&(p.name+" "+p.specs+" "+(categoryNames[p.category]||p.category)).toLowerCase().includes(q));
- // A category is never empty merely because its remote records are not yet available.
+ const partsView=["espace-revendeur","resellers"].includes(state.cat);
+ $("#inStockOnly").closest("label").hidden=partsView;
+ $("#sortSelect").hidden=partsView;
+ let arr=allProducts().filter(p=>(state.cat==="all"||p.category===state.cat)
+  &&(!state.favoritesOnly||state.favorites.has(p.id))
+  &&(!state.inStockOnly||Number(p.stock)>0)
+  &&matchesCatalogQuery(q,[p.name,p.specs,categoryNames[p.category]||p.category].join(" ")));
 
  if(state.sort==="low")arr.sort((a,b)=>(a.price??Infinity)-(b.price??Infinity));
  if(state.sort==="high")arr.sort((a,b)=>(b.price??-Infinity)-(a.price??-Infinity));
  if(state.sort==="name")arr.sort((a,b)=>a.name.localeCompare(b.name));
  $("#resultsHint").textContent=`${categoryNames[state.cat]||"Tous les produits"} · ${arr.length} produits — ${state.favoritesOnly?"Favoris uniquement":"Prix indicatifs"}`;
  $$(".filter,.side-filter").forEach(b=>b.classList.toggle("active",b.dataset.category===state.cat));
+ document.querySelectorAll(".front-category-card").forEach(button=>{
+  const current=button.dataset.categoryLink===state.cat;
+  button.classList.toggle("active",current);
+  if(current)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");
+ });
+ if(state.catalogStatus==="loading"||state.catalogStatus==="unavailable"){
+  const unavailable=state.catalogStatus==="unavailable";
+  $("#resultsHint").textContent=unavailable?"Catalogue temporairement indisponible":"Chargement du catalogue…";
+  $("#productsGrid").innerHTML=unavailable
+   ? '<div class="empty"><button type="button" class="btn btn-light" data-action="retryCatalog">Réessayer</button></div>'
+   : "";
+  updateBadges();
+  return;
+ }
  $("#productsGrid").innerHTML=arr.length?arr.map(p=>`<article class="product" data-mp-product="${safe(p.id)}" tabindex="0" role="link" aria-label="Voir le produit ${safe(p.name)}">
  <div class="product-art" data-action="detail" data-id="${p.id}" style="--glow:${p.glow||"#ffe3c2"}"><span class="tag ${p.oldPrice?"sale":""}">${safe(p.badge||"Nouveau")}</span><button class="heart ${state.favorites.has(p.id)?"active":""}" data-action="like" data-id="${p.id}" aria-label="Ajouter aux favoris">${state.favorites.has(p.id)?"♥":"♡"}</button>${art(p)}</div>
  <div class="product-content"><div class="product-category">${safe(categoryNames[p.category]||"Produits")}</div><h3 class="product-name">${safe(p.name)}</h3><div class="product-specs">${safe(readComputerSpecs(p).description)}</div>${computerSpecsHTML(p)}
+ ${p.publishedListing?'<span class="stock-status'+(Number(p.stock)>0?' is-available':'')+'">'+(Number(p.stock)>0?'En stock':'Rupture de stock')+'</span>':''}
  <div class="price-wrap"><span class="price">${priceHTML(p)}</span>${p.oldPrice?`<span class="old-price">${fmt(p.oldPrice)}</span>`:""}</div>
  <div class="product-actions"><button class="add-btn" data-action="requestWhatsApp" data-id="${p.id}">Demander sur WhatsApp</button><button class="view-btn" data-action="detail" data-id="${p.id}" aria-label="Détails du produit">↗</button></div></div></article>`).join(""):`<div class="empty"><h3>Aucun produit trouvé 🔍</h3><p>Essayez une autre recherche ou catégorie.</p><button class="btn btn-light" data-action="reset">Tous les produits</button></div>`;
- if(["espace-revendeur","resellers"].includes(state.cat))renderPartGuides(q);
+ if(partsView)renderPartGuides(q);
  updateBadges();
 }
 function updateBadges(){$("#cartCount").textContent=Object.values(state.cart).reduce((a,n)=>a+n,0);$("#favCount").textContent=state.favorites.size}
@@ -186,15 +227,9 @@ function setCategory(cat){
  if(cat!=="all"&&!Object.prototype.hasOwnProperty.call(categoryNames,cat))return;
  state.cat=cat;state.favoritesOnly=false;
  // Switching sections must not inherit a search that silently hides all products.
- state.query="";
- ["#searchDesktop","#searchMobile"].forEach(selector=>{const input=$(selector);if(input)input.value=""});
+ setCatalogQuery("");
  renderProducts();
- document.querySelectorAll(".front-category-card").forEach(button=>{
-  const current=button.dataset.categoryLink===cat;
-  button.classList.toggle("active",current);
-  if(current)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");
- });
- const url=new URL(location.href);if(cat==="all")url.searchParams.delete("categorie");else url.searchParams.set("categorie",cat);url.hash="products";history.replaceState(null,"",url);
+ updateCatalogURL();
  $("#products").scrollIntoView({behavior:"smooth",block:"start"});
 }
 function add(id){const p=getProduct(id);if(!p)return;const qty=Number(state.cart[id])||0;if(p.stock!=null&&qty>=Number(p.stock)){toast("Stock disponible atteint.");return}state.cart[id]=qty+1;write("monpanier-cart",state.cart);updateBadges();renderCart();toast("✓ Produit ajouté au panier")}
@@ -233,23 +268,52 @@ function closeAll(){$(".drawer.show")?.classList.remove("show");$$(".dialog.show
 function openDrawer(){closeAll();renderCart();openBackdrop();$("#cartDrawer").classList.add("show")}
 function openDialog(id){closeAll();openBackdrop();$("#"+id).classList.add("show")}
 function detail(id){const p=getProduct(id);if(!p)return;const gallery=Array.isArray(p.gallery)?`<div class="printer-gallery" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:8px 0 15px">${p.gallery.map((url,i)=>`<button type="button" data-printer-image="${safe(url)}" aria-label="Vue ${i+1}" style="border:1px solid #ddd;border-radius:9px;padding:3px;background:white"><img src="${safe(url)}" alt="Vue ${i+1} de ${safe(p.name)}" style="width:100%;aspect-ratio:1;object-fit:contain"></button>`).join("")}</div>`:"";$("#detailBody").innerHTML=`<div class="art-large" id="detailMainArt">${art(p)}</div>${gallery}<span class="eyebrow">${safe(categoryNames[p.category]||"Produits")}</span><h3 style="margin:6px 0">${safe(p.name)}</h3><p style="font-size:12px;color:#65778a">Produit de démonstration · Prix et disponibilité à confirmer.</p><div class="details-spec">${safe(p.specs).split("•").map(s=>`<span>${s.trim()}</span>`).join("")}</div><div class="price" style="margin:11px 0">${priceHTML(p)}</div><button class="btn btn-primary full" data-action="requestWhatsApp" data-id="${p.id}">Demander sur WhatsApp</button>`;openDialog("detailDialog")}
-function requestProductWhatsApp(id){const p=getProduct(id);if(!p)return;const message=`Bonjour, je souhaite connaître le prix et la disponibilité de ce produit : ${p.name}. Merci.`;window.open(`https://wa.me/213560283892?text=${encodeURIComponent(message)}`,"_blank","noopener,noreferrer")}
+function requestProductWhatsApp(id){
+ const p=getProduct(id);if(!p)return;
+ if(!/^\d{9,15}$/.test(state.phone)){toast("Numéro WhatsApp indisponible.");return}
+ const link=new URL("./produit.html?produit="+encodeURIComponent(id),location.href);
+ const message=`Bonjour, je souhaite connaître le prix et la disponibilité de ce produit : ${p.name}.
+${link.href}`;
+ window.open(`https://wa.me/${state.phone}?text=${encodeURIComponent(message)}`,"_blank","noopener,noreferrer");
+}
 function contact(){if(!state.phone){openDialog("settingsDialog");toast("Renseignez un numéro de contact.");return}window.open(`https://wa.me/${state.phone}?text=${encodeURIComponent("Bonjour, je souhaite obtenir des informations sur les produits Mon Panier Informatique.")}`,"_blank","noopener,noreferrer")}
 document.addEventListener("click",e=>{const thumb=e.target.closest("[data-printer-image]");if(thumb){const main=$("#detailMainArt img");if(main)main.src=thumb.dataset.printerImage;return;}
  const btn=e.target.closest("[data-action],[data-category],[data-category-link]");if(!btn)return;
- if(btn.dataset.categoryLink){e.preventDefault();setCategory(btn.dataset.categoryLink);return}
+ if(btn.dataset.categoryLink){if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;e.preventDefault();setCategory(btn.dataset.categoryLink);return}
  if(btn.dataset.category){e.preventDefault();setCategory(btn.dataset.category);return}
  const a=btn.dataset.action,id=btn.dataset.id;
  if(a==="cart")openDrawer();if(a==="close")closeAll();if(a==="settings"){$("#shopPhone").value=state.phone;openDialog("settingsDialog")}
  if(a==="add")add(id);if(a==="requestWhatsApp")requestProductWhatsApp(id);if(a==="like")like(id);if(a==="detail")detail(id);
- if(a==="favorites"){state.favoritesOnly=!state.favoritesOnly;state.cat="all";renderProducts();$("#products").scrollIntoView({behavior:"smooth"});toast(state.favoritesOnly?"Afficher les favoris":"Tous les produits")}
+ if(a==="favorites"){state.favoritesOnly=!state.favoritesOnly;state.cat="all";renderProducts();updateCatalogURL();$("#products").scrollIntoView({behavior:"smooth"});toast(state.favoritesOnly?"Afficher les favoris":"Tous les produits")}
  if(a==="qty"){const p=getProduct(id);if(!p)return;const next=Math.max(0,(Number(state.cart[id])||0)+Number(btn.dataset.delta));if(p.stock!=null&&next>Number(p.stock)){toast("Stock disponible atteint.");return}state.cart[id]=next;if(!state.cart[id])delete state.cart[id];write("monpanier-cart",state.cart);renderCart()}
  if(a==="remove"){delete state.cart[id];write("monpanier-cart",state.cart);renderCart()}
  if(a==="checkout")checkout();if(a==="copyOrder")copyOrder();if(a==="contact")contact();
- if(a==="reset"){state.query="";state.cat="all";state.favoritesOnly=false;$("#searchDesktop").value="";$("#searchMobile").value="";renderProducts()}
+ if(a==="reset"){
+  state.inStockOnly=false;
+  $("#inStockOnly").checked=false;
+  setCategory("all");
+ }
+ if(a==="retryCatalog")location.reload();
 });
 $("#overlay").addEventListener("click",closeAll);document.addEventListener("keydown",e=>{if(e.key==="Escape")closeAll()});
-["#searchDesktop","#searchMobile"].forEach(sel=>{$(sel).addEventListener("input",e=>{state.query=e.target.value;$(sel==="#searchDesktop"?"#searchMobile":"#searchDesktop").value=e.target.value;renderProducts()})});
+for(const selector of searchSelectors){
+ const input=$(selector);
+ input.addEventListener("input",()=>{
+  setCatalogQuery(input.value);
+  renderProducts();
+ });
+ input.addEventListener("keydown",event=>{
+  if(event.key!=="Enter")return;
+  event.preventDefault();
+  updateCatalogURL();
+  $("#products").scrollIntoView({block:"start"});
+ });
+}
+$("#inStockOnly").addEventListener("change",event=>{
+ state.inStockOnly=event.target.checked;
+ renderProducts();
+});
+setCatalogQuery(state.query);
 $("#sortSelect").addEventListener("change",e=>{state.sort=e.target.value;renderProducts()});
 $("#settingsForm").addEventListener("submit",e=>{e.preventDefault();const value=$("#shopPhone").value.replace(/\D/g,"");if(value&&!(value.length>=9&&value.length<=15)){toast("Saisissez un numéro avec l’indicatif du pays.");return}state.phone=value;write("monpanier-phone",value);closeAll();toast(value?"Numéro WhatsApp enregistré ✓":"Numéro WhatsApp effacé")});
 $("#newProductForm").addEventListener("submit",e=>{e.preventDefault();const name=$("#newName").value.trim(),cat=$("#newCat").value,price=Number($("#newPrice").value),specs=$("#newSpecs").value.trim();if(!name||!categoryNames[cat]||!(price>0&&price<=1e8)){toast("Vérifiez les informations du produit.");return}const colors={laptops:"#409ed5",desktops:"#e17d37",screens:"#ff7617",accessories:"#9070d6"},artNames={laptops:"laptop",desktops:"desktop",screens:"aio",accessories:"keyboard"};state.custom.push({id:"u"+Date.now().toString(36),name,category:cat,price,specs:specs||"Nouveau produit",badge:"Ajouté",art:artNames[cat],color:colors[cat],glow:"#d4eaf0"});write("monpanier-custom",state.custom);$("#newProductForm").reset();state.cat=cat;renderProducts();closeAll();toast("Produit ajouté localement ✓");$("#products").scrollIntoView({behavior:"smooth"})});
