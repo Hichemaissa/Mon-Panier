@@ -105,7 +105,8 @@ function laptopGuide(p){
   else if(ref)row[1]=[row[1],"Réf. annoncée : "+ref[1]].filter(Boolean).join(" · ");
  }
 
- const title=[brand.toUpperCase(),cpu.join(" / ")].filter(Boolean).join(" · ")||p.name;
+ const model=t.match(/(?:^|[•])\s*Modèle PC\s*:\s*([^•]+)/i)?.[1]?.trim();
+ const title=[brand.toUpperCase(),model,cpu.join(" / ")].filter(Boolean).join(" · ")||p.name;
  return {p,title,rows,brand,conflict:cpu.length>1,search:[t,...rows.flat()].join(" ")};
 }
 function publishedPCs(){
@@ -115,11 +116,14 @@ function renderPartGuides(q){
  const grid=$("#productsGrid");
  const clean=v=>v.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/لينوفو/g,"lenovo").replace(/اسوس|أسوس/g,"asus").replace(/سامسونج|سامسونغ/g,"samsung").replace(/بطارية/g,"batterie").replace(/شاشة/g,"ecran").replace(/كلافي/g,"clavier");
  const pcs=publishedPCs();
- const guides=pcs.map(laptopGuide).filter(g=>clean(q).split(/\s+/).every(w=>clean(g.search).includes(w)));
+ const refKey=v=>clean(v).replace(/[^a-z0-9]/g,"");
+ const key=refKey(q);
+ const guides=pcs.map(laptopGuide).filter(g=>clean(q).split(/\s+/).every(w=>clean(g.search).includes(w))||
+ (key.length>=3&&g.search.split(/[•✅|,;:]/).some(part=>refKey(part).includes(key))));
  $("#resultsHint").textContent="Espace Revendeur · "+guides.length+" / "+pcs.length+" PC publiés";
  grid.replaceChildren();
  if(!guides.length){
- grid.innerHTML='<div class="empty">'+(pcs.length?"Aucun PC publié ne correspond à cette recherche.":"Aucun PC publié à afficher.")+'</div>';return;
+ grid.innerHTML='<div class="empty">'+(pcs.length?"Aucun PC publié ne correspond à cette recherche. Vérifiez le modèle (MTM) ou la référence de la pièce.":"Aucun PC publié à afficher.")+'</div>';return;
  }
  const html=guides.map(({p,title,rows,conflict})=>`
  <article style="min-width:0;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:18px;background:white;color:var(--ink);padding:18px;line-height:1.5">
@@ -143,6 +147,7 @@ function syncPartSearch(){
   box.innerHTML='<label for="parts-ref" style="font-size:23px;font-weight:750">Pièces des PC publiés</label><p dir="rtl" style="color:var(--ink);margin:10px 0">الشاشة والكلافي والبطارية حسب إعلانات الحواسيب المنشورة فقط</p><input id="parts-ref" type="search" placeholder="Modèle ou référence…" style="width:100%;box-sizing:border-box;padding:15px;border-radius:12px;border:none;font-size:16px;background:white;color:var(--ink)">';
   const field=box.querySelector("input");
   field.oninput=()=>{state.query=field.value;$("#searchDesktop").value=$("#searchMobile").value=field.value;renderProducts()};
+  window.mpScan?.(field);
   for(const label of brands){
    const btn=document.createElement("button");
    btn.type="button";btn.textContent=label;
