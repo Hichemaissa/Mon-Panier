@@ -94,6 +94,22 @@
  }
 
  const nameKey=value=>String(value||"").normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g,"");
+ const baseName=value=>String(value||"").replace(/\s*\((?:Intel|AMD)\)\s*$/i,"");
+ function matchNames(names,catalog){
+  const matches=[];
+  for(const n of names){
+   const model=nameKey(n.model),brand=nameKey(n.brand);
+   const rows=catalog.filter(r=>{
+    if(nameKey(r.brand)!==brand)return false;
+    const actual=String(r.model||"").replace(new RegExp("^"+r.brand.replace(/[^A-Za-z0-9]/g,"")+"\\s+","i"),"");
+    return nameKey(actual)===model||nameKey(baseName(actual))===model;
+   });
+   if(rows.length)matches.push({name:n,rows});
+  }
+  if(!matches.length)return [];
+  const score=Math.max(...matches.map(x=>x.name.confidence));
+  return [...new Set(matches.filter(x=>x.name.confidence===score).flatMap(x=>x.rows))];
+ }
  async function verifiedScan(values){
   const library=window.MonPanierPCModels;
   if(!library?.catalogIndex)throw Error("Bibliothèque PC indisponible.");
@@ -104,26 +120,28 @@
   if(exact.length){
    const top=exact.filter(x=>x.score===exact[0].score).map(x=>x.row);
    if(top.length===1)return {row:top[0],ready:true};
-   const names=new Set(top.map(row=>nameKey(displayName(row))));
-   if(names.size===1)return {row:tentativeRow({brand:top[0].brand,model:top[0].model,confidence:100}),ready:true};
-   return {ambiguous:true};
+   return {rows:top};
   }
   const names=recognizedNames(values).filter(n=>n.confidence!==110);
-  const verified=names.filter(n=>catalog.some(row=>nameKey(displayName(row))===nameKey(n.brand+" "+n.model)));
-  if(!verified.length)return {};
-  const best=verified[0],same=verified.filter(n=>n.confidence===best.confidence);
-  if(same.length!==1)return {ambiguous:true};
-  return {row:tentativeRow(best),ready:best.confidence>=75};
+  const rows=matchNames(names,catalog);
+  if(rows.length){
+   const groups=new Set(rows.map(row=>nameKey(displayName(row))));
+   if(groups.size===1&&rows.length===1&&names.some(n=>n.confidence>=75&&nameKey(n.brand)===nameKey(rows[0].brand)&&nameKey(n.model)===nameKey(rows[0].model)))return {row:rows[0],ready:rows[0].reference_kind==="series"};
+   return {rows};
+  }
+  const corrected=index.filter(x=>x.kind==="ocr_correction").map(x=>x.row);
+  if(corrected.length)return {rows:corrected,corrected:true};
+  return {};
  }
  function tentativeRow(name){
-  return {reference:name.model,brand:name.brand,model:name.model,reference_kind:"recognized_name",battery:null,screen:null,keyboard:null,source:"",scan_confidence:name.confidence};
+  return {reference:name.model,brand:name.brand,model:name.model,reference_kind:"recognized_name",battery:null,screen:null,keyboard:null,carcasse:null,source:"",scan_confidence:name.confidence};
  }
  function displayName(row){return window.MonPanierPCModels?.fullName(row)||row.brand+" "+row.model}
  async function codes(canvas){return await window.MonPanierVision.readCodes(canvas)}
  window.mpScan=function(field,admin=false){
   if(field.parentElement.querySelector('.mp-scan-btn'))return;
   const btn=document.createElement('button');btn.type='button';btn.className='mp-scan-btn';
-  btn.textContent='▥  Identifier le PC (Vision V14)';field.after(btn);
+  btn.textContent='▥  Identifier le PC (Vision V15)';field.after(btn);
   btn.onclick=()=>{
    if(field.disabled)return;
    const dlg=document.createElement('dialog');dlg.className='mp-reader';dlg.setAttribute('aria-label','Scanner la référence');
@@ -157,6 +175,13 @@
       const result=await verifiedScan(rawValues);
       if(id!==job||!dlg.open)return false;
       if(result.row&&result.ready){apply(result.row.reference,result.row);return true}
+      if(result.rows?.length){
+       status.textContent=result.corrected?"Référence proche détectée — vérifiez le code sur l’étiquette.":"Modèles vérifiés dans la bibliothèque — sélectionnez la configuration exacte.";
+       for(const row of result.rows){
+        const b=document.createElement("button");b.type="button";b.textContent=displayName(row)+" — "+row.reference;b.onclick=()=>apply(row.reference,row);options.append(b);
+       }
+       return true;
+      }
       if(result.row){
        status.textContent="Modèle présent dans la bibliothèque — confirmez son nom sur l’étiquette.";
        const b=document.createElement("button");b.type="button";b.textContent=displayName(result.row);b.onclick=()=>apply(result.row.reference,result.row);options.append(b);return true;
