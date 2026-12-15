@@ -168,12 +168,12 @@
     }else field.dispatchEvent(new CustomEvent('input',{bubbles:true,detail:{pcModel:row}}));
     if(!admin)document.getElementById('resultsHint')?.scrollIntoView({block:'center'});
    }
-   async function choices(values,rawValues=values,matches=null){
+   async function choices(values,rawValues=values,matches=null,verified=null){
     const id=job;
     options.replaceChildren();
     if(admin){
      try{
-      const result=await verifiedScan(rawValues);
+      const result=verified||await verifiedScan(rawValues);
       if(id!==job||!dlg.open)return false;
       if(result.row&&result.ready){apply(result.row.reference,result.row);return true}
       if(result.rows?.length){
@@ -263,7 +263,8 @@
         // Never stop at a weak isolated token; try enlarged label regions first.
         const exact=admin?[]:await exactModels(raw);
         if(id!==job)return;
-        if(admin? (await verifiedScan(raw).catch(()=>({}))).ready : (exact.length||first.some(n=>n.confidence>=75))){if(id===job)await choices([],raw,exact);return}
+        const firstVerified=admin?await verifiedScan(raw).catch(()=>({})):null;
+        if(admin?firstVerified.ready:(exact.length||first.some(n=>n.confidence>=75))){if(id===job)await choices([],raw,exact,firstVerified);return}
         for(const variant of [{mode:"sharpen",target:2200},{x:.1,y:.32,w:.8,h:.66,mode:"adaptive",target:2000},{x:.1,y:.32,w:.8,h:.66,mode:"sharpen",target:2200}]){
          if(id!==job)return;
          status.textContent="Analyse avancée de l’étiquette…";
@@ -273,7 +274,8 @@
          if(second)raw.push(second.data.text);
          const exactNow=admin?[]:await exactModels(raw);
          if(id!==job)return;
-         if(admin? (await verifiedScan(raw).catch(()=>({}))).ready : (exactNow.length||recognizedNames(raw).some(n=>n.confidence>=75))){if(id===job)await choices([],raw,exactNow);return}
+         const nextVerified=admin?await verifiedScan(raw).catch(()=>({})):null;
+         if(admin?nextVerified.ready:(exactNow.length||recognizedNames(raw).some(n=>n.confidence>=75))){if(id===job)await choices([],raw,exactNow,nextVerified);return}
         }
         if(id===job){
          for(const degrees of [90,270]){
@@ -283,7 +285,9 @@
           const rotatedResult=await bounded(w.recognize(window.MonPanierVision.imageVariant(rotated,{mode:"gray",target:2000})),24000);
           if(id!==job)return;
           raw.push(rotatedResult.data.text);
-          if(admin?(await verifiedScan(raw).catch(()=>({}))).ready:(await exactModels(raw)).length){await choices([],raw);return}
+          const rotationVerified=admin?await verifiedScan(raw).catch(()=>({})):null;
+          const rotationExact=admin?null:await exactModels(raw);
+          if(admin?rotationVerified.ready:rotationExact.length){if(id===job)await choices([],raw,rotationExact,rotationVerified);return}
          }
          await choices([],raw);
         }
@@ -302,7 +306,7 @@
      const matches=admin&&codeValues.length?await verifiedScan(codeValues).catch(()=>({})):{};
      if(id!==job||!dlg.open)return;
      ocr.hidden=false;
-     if(admin?matches.ready:refs.length>0){const resolved=await choices(refs,codeValues);if(!resolved&&id===job&&dlg.open)await ocr.onclick()}
+     if(admin?matches.ready:refs.length>0){const resolved=await choices(refs,codeValues,null,admin?matches:null);if(!resolved&&id===job&&dlg.open)await ocr.onclick()}
      else await ocr.onclick();
     }catch(e){if(id===job)status.textContent='Impossible de lire la photo. '+(e?.message||'Essayez une photo JPG.')+' Vous pouvez réessayer ou saisir le modèle.'}
    }
