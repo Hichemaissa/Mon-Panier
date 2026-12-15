@@ -6,12 +6,10 @@ const confusions=["O0Q","I1L","S5","B8","Z2","G6"];
 const substitutions=new Map(confusions.flatMap(group=>[...group].map(c=>[c,group.replace(c,"")])));
 function candidates(values){
  const result=new Map();
- function add(v,explicit=false){const key=canonical(v);if(key.length<4||key.length>28||!/[A-Z]/.test(key)||!/\d/.test(key))return;result.set(key,{key,explicit:explicit||!!result.get(key)?.explicit})}
+ function add(v,explicit=false){const literal=normalize(v).trim(),key=canonical(literal);if(key.length<4||key.length>28||!/[A-Z]/.test(key)||!/\d/.test(key))return;result.set(literal,{key,literal,explicit:explicit||!!result.get(literal)?.explicit})}
  for(const raw of values){
   const t=normalize(raw).replace(/\b(?:SERIAL(?:\s*(?:NUMBER|NO))?|S\/N|SNID|IMEI)\s*[:#=.-]?\s*[A-Z0-9_-]+/g," ");
-  for(const m of t.matchAll(/\b(?:MTM|M\/T|MACHINE\s*TYPE|TYPE|MODEL(?:\s*(?:NO|NUMBER))?|MODELE|MODÈLE|PRODUCT\s*(?:NO|NUMBER|ID)|P\/N)\s*[:#=.-]?\s*([A-Z0-9][A-Z0-9-]{2,27}(?:\s+[A-Z0-9-]{2,12})?)/g)){
-   add(m[1],true);add(m[1].split(/\s+/)[0],true);
-  }
+  for(const m of t.matchAll(/\b(?:MTM|M\/T|MACHINE\s*TYPE|TYPE|MODEL(?:\s*(?:NO|NUMBER))?|MODELE|MODÈLE|PRODUCT\s*(?:NO|NUMBER|ID))\s*[:#=.-]?\s*([A-Z0-9][A-Z0-9-]{2,27})/g))add(m[1],true);
   for(const m of t.matchAll(/\b[A-Z0-9][A-Z0-9-]{3,27}\b/g))add(m[0]);
  }
  return [...result.values()];
@@ -20,8 +18,11 @@ function match(values,rows){
  const tokens=candidates(values),index=new Map();
  for(const r of rows){const key=canonical(r.reference);if(!index.has(key))index.set(key,[]);index.get(key).push(r)}
  const found=new Map();function add(r,score,kind){const id=r.reference+"|"+r.brand+"|"+r.model;const old=found.get(id);if(!old||old.score<score)found.set(id,{row:r,score,kind})}
- for(const token of tokens){const key=token.key;for(const row of index.get(key)||[])add(row,token.explicit?120:100,"exact");
-  // Only repair one known OCR substitution in a labeled, sufficiently long model code.
+ for(const token of tokens){const key=token.key;
+  for(const row of index.get(key)||[]){
+   const same=normalize(row.reference).trim()===token.literal;
+   add(row,same?(token.explicit?120:100):65,same?"exact":"ocr_correction");
+  }
   if(token.explicit&&key.length>=7)for(let i=0;i<key.length;i++)for(const ch of substitutions.get(key[i])||""){
    const alt=key.slice(0,i)+ch+key.slice(i+1);for(const row of index.get(alt)||[])add(row,75,"ocr_correction");
   }
