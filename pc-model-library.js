@@ -155,7 +155,7 @@
   const term=search.value.trim();
   if(term.length<2){status.textContent="Saisissez au moins 2 caractères ou scannez une étiquette.";return}
   status.textContent="Recherche…";
-  if(immediate)run(term,id);else timer=setTimeout(()=>run(term,id),180);
+  if(immediate)run(term,id);else timer=setTimeout(()=>run(term,id),100);
  }
  search.addEventListener("input",event=>{if(event.detail?.pcModel)choose(event.detail.pcModel);else schedule()});
  search.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();schedule(true)}});
