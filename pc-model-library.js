@@ -19,7 +19,7 @@
  const columns="reference,brand,model,reference_kind,battery,screen,keyboard,carcasse,source";
  const partFields=[["battery","Batterie"],["screen","Écran"],["keyboard","Clavier"],["carcasse","Carcasse"]];
  let version=0,timer,indexPromise=null,indexTime=0;
- async function catalogIndex(){if(indexPromise&&Date.now()-indexTime<300000)return indexPromise;indexTime=Date.now();indexPromise=(async()=>{const rows=[];for(let start=0;start<20000;start+=500){const {data,error}=await db.from("pc_model_references").select(columns).order("reference").range(start,start+499).abortSignal(AbortSignal.timeout(8000));if(error)throw error;rows.push(...(data||[]));if(!data||data.length<500)break;}return rows})().catch(e=>{indexPromise=null;throw e});return indexPromise}
+ async function catalogIndex(){if(indexPromise&&Date.now()-indexTime<300000)return indexPromise;indexTime=Date.now();indexPromise=(async()=>{const rows=[];for(let start=0;start<20000;start+=500){const {data,error}=await db.from("pc_model_references").select(columns).order("reference").order("brand").order("model").range(start,start+499).abortSignal(AbortSignal.timeout(8000));if(error)throw error;rows.push(...(data||[]));if(!data||data.length<500)break;}return rows})().catch(e=>{indexPromise=null;throw e});return indexPromise}
  async function resolveOCR(values){try{return window.MonPanierVision.match(values,await catalogIndex())}catch{return []}}
  const fullName=row=>row.model.toLowerCase().startsWith(row.brand.toLowerCase()+" ")?row.model:row.brand+" "+row.model;
  const normalize=value=>String(value??"").normalize("NFKC").trim().toUpperCase().replace(/[‐‑‒–—−]/g,"-");
@@ -111,20 +111,25 @@
    show(row);status.textContent="Nom reconnu, mais aucune fiche de pièces correspondante dans la bibliothèque.";
   }catch(e){if(id===version){show(row);status.textContent="Bibliothèque indisponible. Réessayez."}}
  }
+ function findCatalog(term,rows){
+  const q=nameKey(term);if(q.length<2)return {rows:[],exact:false,total:0};
+  const exact=rows.filter(row=>nameKey(row.reference)===q);
+  if(exact.length)return {rows:exact.slice(0,50),exact:exact.length===1,total:exact.length};
+  const byName=rows.filter(row=>nameKey(fullName(row))===q||nameKey(row.model)===q);
+  if(byName.length)return {rows:byName.slice(0,50),exact:false,total:byName.length};
+  const found=rows.filter(row=>nameKey(row.reference).includes(q)||nameKey(fullName(row)).includes(q));
+  return {rows:found.slice(0,50),exact:false,total:found.length};
+ }
+ async function lookup(term){return findCatalog(term,await catalogIndex())}
  async function run(term,id){
   try{
-   const {data,error}=await db.rpc("search_pc_model_references",{term}).abortSignal(AbortSignal.timeout(8000));
+   const found=await lookup(term);
    if(id!==version)return;
-   if(error)throw error;
-   const rows=data||[];
-   status.textContent=rows.length?rows.length+" résultat(s)"+(rows.length===25?" — affinez la recherche si nécessaire.":"."):"Aucun modèle trouvé. Vérifiez la référence ou essayez un nom de série.";
-   const exactRows=rows.filter(row=>normalize(row.reference)===normalize(term));
-   if(exactRows.length===1){choose(exactRows[0]);return}
-   for(const row of rows){
-    const item=document.createElement("li"),button=document.createElement("button");
-    button.type="button";button.textContent=fullName(row)+" · "+(row.reference_kind==="series"?"Série":"Configuration");
-    button.onclick=()=>choose(row);item.append(button);results.append(item);
-   }
+   const rows=found.rows;
+   status.textContent=found.total?found.total+" résultat(s)"+(found.total>rows.length?" — affinez la recherche.":"."):"Aucun modèle trouvé. Vérifiez la référence ou essayez un nom de série.";
+   if(found.exact){choose(rows[0]);return}
+   if(rows.length===1&&nameKey(fullName(rows[0]))===nameKey(term)&&rows[0].reference_kind==="series"){choose(rows[0]);return}
+   listConfigurations(rows,null);
   }catch{if(id===version)status.textContent="Bibliothèque temporairement indisponible. Réessayez ou vérifiez votre connexion."}
  }
  function schedule(immediate=false){
@@ -138,5 +143,5 @@
  search.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();schedule(true)}});
  panel.querySelector("[data-search]").onclick=()=>schedule(true);
  panel.querySelector("[data-clear]").onclick=()=>{search.value="";schedule();search.focus()};
- window.MonPanierPCModels={exact,show,fullName,resolveOCR,catalogIndex,acceptScan:choose};
+ window.MonPanierPCModels={exact,show,fullName,resolveOCR,catalogIndex,lookup,acceptScan:choose};
 })();
