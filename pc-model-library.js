@@ -120,14 +120,18 @@
    show(row);status.textContent="Nom reconnu, mais aucune fiche de pièces correspondante dans la bibliothèque.";
   }catch(e){if(id===version){show(row);status.textContent="Bibliothèque indisponible. Réessayez."}}
  }
+ const literalName=value=>normalize(value).replace(/\s+/g," ");
  function findCatalog(term,rows){
-  const q=nameKey(term);if(q.length<2)return {rows:[],exact:false,total:0};
-  const exact=rows.filter(row=>nameKey(row.reference)===q);
-  if(exact.length)return {rows:exact.slice(0,50),exact:exact.length===1,total:exact.length};
-  const byName=rows.filter(row=>nameKey(fullName(row))===q||nameKey(row.model)===q);
-  if(byName.length)return {rows:byName.slice(0,50),exact:false,total:byName.length};
-  const found=rows.filter(row=>nameKey(row.reference).includes(q)||nameKey(fullName(row)).includes(q));
-  return {rows:found.slice(0,50),exact:false,total:found.length};
+  const q=nameKey(term),literal=literalName(term);if(q.length<2)return {rows:[],exact:false,total:0};
+  const pack=(found,exact=false)=>({rows:found.slice(0,50),exact:exact&&found.length===1,total:found.length});
+  const strict=rows.filter(row=>literalName(row.reference)===literal);
+  if(strict.length)return pack(strict,true);
+  const byName=rows.filter(row=>literalName(fullName(row))===literal||literalName(row.model)===literal);
+  if(byName.length)return pack(byName);
+  // Formatting or punctuation variants are suggestions, not confirmed references.
+  const near=rows.filter(row=>nameKey(row.reference)===q||nameKey(fullName(row))===q||nameKey(row.model)===q);
+  if(near.length)return pack(near);
+  return pack(rows.filter(row=>nameKey(row.reference).includes(q)||nameKey(fullName(row)).includes(q)));
  }
  async function lookup(term){
   const direct=await exact([term]);
@@ -142,7 +146,7 @@
    const rows=found.rows;
    status.textContent=found.total?found.total+" résultat(s)"+(found.total>rows.length?" — affinez la recherche.":"."):"Aucun modèle trouvé. Vérifiez la référence ou essayez un nom de série.";
    if(found.exact){choose(rows[0]);return}
-   if(rows.length===1&&(nameKey(fullName(rows[0]))===nameKey(term)||nameKey(rows[0].model)===nameKey(term))){choose(rows[0]);return}
+   if(rows.length===1&&(literalName(fullName(rows[0]))===literalName(term)||literalName(rows[0].model)===literalName(term))){choose(rows[0]);return}
    listConfigurations(rows,null);
   }catch{if(id===version)status.textContent="Bibliothèque temporairement indisponible. Réessayez ou vérifiez votre connexion."}
  }
