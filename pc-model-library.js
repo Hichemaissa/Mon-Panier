@@ -123,12 +123,15 @@
  async function lookup(term){return findCatalog(term,await catalogIndex())}
  async function run(term,id){
   try{
-   const found=await lookup(term);
+   const direct=await exact([term]);
+   if(id!==version)return;
+   const directRows=direct.map(hit=>hit.row);
+   const found=directRows.length?{rows:directRows,exact:directRows.length===1,total:directRows.length}:await lookup(term);
    if(id!==version)return;
    const rows=found.rows;
    status.textContent=found.total?found.total+" résultat(s)"+(found.total>rows.length?" — affinez la recherche.":"."):"Aucun modèle trouvé. Vérifiez la référence ou essayez un nom de série.";
    if(found.exact){choose(rows[0]);return}
-   if(rows.length===1&&nameKey(fullName(rows[0]))===nameKey(term)&&rows[0].reference_kind==="series"){choose(rows[0]);return}
+   if(rows.length===1&&(nameKey(fullName(rows[0]))===nameKey(term)||nameKey(rows[0].model)===nameKey(term))){choose(rows[0]);return}
    listConfigurations(rows,null);
   }catch{if(id===version)status.textContent="Bibliothèque temporairement indisponible. Réessayez ou vérifiez votre connexion."}
  }
