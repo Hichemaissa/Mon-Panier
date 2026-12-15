@@ -247,17 +247,19 @@
      const c=document.createElement('canvas'),scale=Math.min(1,3200/Math.max(width,height));
      c.width=Math.max(1,Math.round(width*scale));c.height=Math.max(1,Math.round(height*scale));c.getContext('2d').drawImage(source,0,0,c.width,c.height);bitmap?.close();
      status.textContent="Photo chargée. Lecture du code et du texte…";
+     const ocrLibrary=load('https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js');
+     ocrLibrary.catch(()=>{});
      let codeValues=[],ocrBusy=false;
      ocr.onclick=async()=>{
       if(ocrBusy||id!==job)return;ocrBusy=true;const raw=[...codeValues];
       ocr.hidden=true;status.textContent='Lecture du texte… Le premier chargement peut prendre un moment.';
       try{
-       await bounded(load('https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js'),20000);
+       await bounded(ocrLibrary,20000);
        if(id!==job)return;
        const starting=window.Tesseract.createWorker('eng',1,{logger:m=>{if(id===job&&m.status==='recognizing text')status.textContent='Analyse du modèle · '+Math.round(m.progress*100)+' %'}});
        let w;
        try{w=await bounded(starting,45000)}catch(err){starting.then(late=>late.terminate()).catch(()=>{});throw err}if(id!==job){w.terminate();return}
-       worker=w;await w.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1"});const result=await bounded(w.recognize(window.MonPanierVision.imageVariant(c,{mode:"gray",target:2400})),40000);
+       worker=w;await w.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1"});const result=await bounded(w.recognize(window.MonPanierVision.imageVariant(c,{mode:"gray",target:1800})),40000);
        if(id===job){
         raw.push(result.data.text);
         const first=recognizedNames(raw);
@@ -266,7 +268,7 @@
         if(id!==job)return;
         const firstVerified=admin?await verifiedScan(raw).catch(()=>({})):null;
         if(admin?firstVerified.ready:(exact.length||first.some(n=>n.confidence>=75))){if(id===job)await choices([],raw,exact,firstVerified);return}
-        for(const variant of [{mode:"sharpen",target:2200},{x:.1,y:.32,w:.8,h:.66,mode:"adaptive",target:2000},{x:.1,y:.32,w:.8,h:.66,mode:"sharpen",target:2200}]){
+        for(const variant of [{mode:"sharpen",target:2000},{x:.1,y:.32,w:.8,h:.66,mode:"adaptive",target:2000}]){
          if(id!==job)return;
          status.textContent="Analyse avancée de l’étiquette…";
          const enhanced=window.MonPanierVision.imageVariant(c,variant);
@@ -277,6 +279,7 @@
          if(id!==job)return;
          const nextVerified=admin?await verifiedScan(raw).catch(()=>({})):null;
          if(admin?nextVerified.ready:(exactNow.length||recognizedNames(raw).some(n=>n.confidence>=75))){if(id===job)await choices([],raw,exactNow,nextVerified);return}
+         if(admin&&nextVerified.row&&!nextVerified.ready){if(id===job)await choices([],raw,null,nextVerified);return}
         }
         if(id===job){
          for(const degrees of [90,270]){
@@ -307,7 +310,7 @@
      const matches=admin&&codeValues.length?await verifiedScan(codeValues).catch(()=>({})):{};
      if(id!==job||!dlg.open)return;
      ocr.hidden=false;
-     if(admin?matches.ready:refs.length>0){const resolved=await choices(refs,codeValues,null,admin?matches:null);if(!resolved&&id===job&&dlg.open)await ocr.onclick()}
+     if(admin?(matches.ready||matches.row):refs.length>0){const resolved=await choices(refs,codeValues,null,admin?matches:null);if(!resolved&&id===job&&dlg.open)await ocr.onclick()}
      else await ocr.onclick();
     }catch(e){if(id===job)status.textContent='Impossible de lire la photo. '+(e?.message||'Essayez une photo JPG.')+' Vous pouvez réessayer ou saisir le modèle.'}
    }
@@ -316,6 +319,8 @@
     input.addEventListener('cancel',()=>{status.textContent='Capture annulée. Vous pouvez réessayer.'});
    });
    dlg.showModal();
+   // Preload OCR while the user chooses or takes a picture.
+   load('https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js').catch(()=>{});
   };
  };
  const referenceField=document.getElementById('pc-library-search');
