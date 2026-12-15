@@ -113,6 +113,12 @@
  async function verifiedScan(values){
   const library=window.MonPanierPCModels;
   if(!library?.catalogIndex)throw Error("Bibliothèque PC indisponible.");
+  const directValues=[...new Set(values.flatMap(value=>tokens(String(value||'').toUpperCase())).map(normalizeReference))];
+  const direct=await library.exact(directValues);
+  if(direct.length){
+   const exactDirect=window.MonPanierVision.match(values,direct.map(hit=>hit.row)).filter(hit=>hit.kind==='exact');
+   if(exactDirect.length){const top=exactDirect.filter(hit=>hit.score===exactDirect[0].score).map(hit=>hit.row);return top.length===1?{row:top[0],ready:true}:{rows:top};}
+  }
   const catalog=await library.catalogIndex();
   if(!catalog.length)throw Error("Bibliothèque PC vide.");
   const index=window.MonPanierVision.match(values,catalog);
@@ -141,20 +147,15 @@
  window.mpScan=function(field,admin=false){
   if(field.parentElement.querySelector('.mp-scan-btn'))return;
   const btn=document.createElement('button');btn.type='button';btn.className='mp-scan-btn';
-  btn.textContent='▥  Identifier le PC (Vision V16)';field.after(btn);
+  btn.textContent='▥  Scanner la référence PC';field.after(btn);
   btn.onclick=()=>{
    if(field.disabled)return;
    const dlg=document.createElement('dialog');dlg.className='mp-reader';dlg.setAttribute('aria-label','Scanner la référence');
-   dlg.innerHTML='<button type="button" data-close aria-label="Fermer le scanner">×</button><strong>Identifier le PC</strong><p dir="rtl">صوّر اسم الحاسوب أو رقم الموديل (Type / MTM) بوضوح. نحاول إظهار اسم الحاسوب مباشرة، دون عرض الأرقام العشوائية.</p><button type="button" data-live>Caméra guidée</button><label class="mp-file-control" data-photo>Prendre une photo<input type="file" accept="image/*" capture="environment" aria-label="Prendre une photo"></label><div data-camera hidden style="position:relative;margin-top:10px"><video autoplay playsinline muted style="width:100%;display:block;border-radius:10px"></video><div aria-hidden="true" style="position:absolute;inset:25% 6% 25%;border:2px solid #ff8b2a;border-radius:8px;box-shadow:0 0 0 100vmax #0005;pointer-events:none;clip-path:inset(-100px -100px)"></div></div><button type="button" data-capture hidden>Lire la zone cadrée</button><button type="button" data-torch hidden>Lampe</button><label class="mp-file-control" data-file>Choisir une image<input type="file" accept="image/*" aria-label="Choisir une image"></label><img alt="Étiquette à lire" hidden><p role="status">Code-barres, QR ou texte imprimé. Lecture sur cet appareil.</p><div data-options></div><button type="button" data-ocr hidden>Lire le texte</button><button type="button" data-manual>Saisie manuelle</button>';
+   dlg.innerHTML='<button type="button" data-close aria-label="Fermer le scanner">×</button><strong>Identifier le PC</strong><p dir="rtl">صوّر اسم الحاسوب أو رقم الموديل (Type / MTM) بوضوح. نحاول إظهار اسم الحاسوب مباشرة، دون عرض الأرقام العشوائية.</p><label class="mp-file-control" data-photo>Prendre une photo<input type="file" accept="image/*" capture="environment" aria-label="Prendre une photo"></label><label class="mp-file-control" data-file>Choisir une image<input type="file" accept="image/*" aria-label="Choisir une image"></label><img alt="Étiquette à lire" hidden><p role="status">Code-barres, QR ou texte imprimé. Lecture sur cet appareil.</p><div data-options></div><button type="button" data-ocr hidden>Lire le texte</button><button type="button" data-manual>Saisie manuelle</button>';
    document.body.append(dlg);
    const get=s=>dlg.querySelector(s),status=get('[role=status]'),options=get('[data-options]'),img=get('img'),ocr=get('[data-ocr]');
-   let url,job=0,worker,stream,torch=false;
-   const camera=get("[data-camera]"),video=camera.querySelector("video"),capture=get("[data-capture]"),lamp=get("[data-torch]");
-   function closeCamera(){stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;camera.hidden=capture.hidden=lamp.hidden=true;torch=false}
-   get("[data-live]").onclick=async()=>{stop();closeCamera();const id=job;try{if(!navigator.mediaDevices?.getUserMedia)throw Error("camera");const incoming=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});if(id!==job||!dlg.open){incoming.getTracks().forEach(t=>t.stop());return}stream=incoming;video.srcObject=stream;camera.hidden=capture.hidden=false;const track=stream.getVideoTracks()[0];lamp.hidden=!track.getCapabilities?.()?.torch;status.textContent="Placez uniquement le texte du modèle dans le cadre orange.";}catch{status.textContent="Caméra indisponible. Prenez une photo ou choisissez une image.";}};
-   lamp.onclick=async()=>{try{const track=stream?.getVideoTracks()[0];if(!track)return;await track.applyConstraints({advanced:[{torch:!torch}]});torch=!torch}catch{lamp.hidden=true}};
-   capture.onclick=()=>{if(!video.videoWidth)return;const canvas=document.createElement("canvas"),w=video.videoWidth,h=video.videoHeight;canvas.width=Math.round(w*.88);canvas.height=Math.round(h*.5);canvas.getContext("2d").drawImage(video,w*.06,h*.25,w*.88,h*.5,0,0,canvas.width,canvas.height);const captureJob=job;closeCamera();canvas.toBlob(blob=>{if(blob&&dlg.open&&captureJob===job)read(blob)},"image/jpeg",.95)};
-   function stop(){closeCamera();job++;if(url)URL.revokeObjectURL(url);worker?.terminate();worker=null}
+   let url,job=0,worker;
+   function stop(){job++;if(url)URL.revokeObjectURL(url);worker?.terminate();worker=null}
    dlg.onclose=()=>{stop();dlg.remove()};
    get('[data-close]').onclick=()=>dlg.close();
    get('[data-manual]').onclick=()=>{dlg.close();field.focus()};
@@ -274,7 +275,18 @@
          if(id!==job)return;
          if(admin? (await verifiedScan(raw).catch(()=>({}))).ready : (exactNow.length||recognizedNames(raw).some(n=>n.confidence>=75))){if(id===job)await choices([],raw,exactNow);return}
         }
-        if(id===job)await choices([],raw);
+        if(id===job){
+         for(const degrees of [90,270]){
+          if(id!==job)return;
+          status.textContent="Lecture de l’étiquette tournée…";
+          const rotated=window.MonPanierVision.rotate(c,degrees);
+          const rotatedResult=await bounded(w.recognize(window.MonPanierVision.imageVariant(rotated,{mode:"gray",target:2000})),24000);
+          if(id!==job)return;
+          raw.push(rotatedResult.data.text);
+          if(admin?(await verifiedScan(raw).catch(()=>({}))).ready:(await exactModels(raw)).length){await choices([],raw);return}
+         }
+         await choices([],raw);
+        }
        }
       }catch{
        if(id===job){
