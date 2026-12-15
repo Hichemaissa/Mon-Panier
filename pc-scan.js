@@ -110,32 +110,31 @@
   const score=Math.max(...matches.map(x=>x.name.confidence));
   return [...new Set(matches.filter(x=>x.name.confidence===score).flatMap(x=>x.rows))];
  }
- async function verifiedScan(values){
+ function decideExact(hits,barcode=false){
+  const unique=[...new Map(hits.map(hit=>[JSON.stringify([hit.row.reference,hit.row.brand,hit.row.model]),hit])).values()];
+  if(!unique.length)return null;
+  if(unique.length>1)return {rows:unique.map(hit=>hit.row)};
+  const hit=unique[0];
+  // An unlabeled OCR token can be a serial or a component number.
+  return {row:hit.row,ready:barcode||hit.score>=120};
+ }
+ async function verifiedScan(values,barcode=false){
   const library=window.MonPanierPCModels;
   if(!library?.catalogIndex)throw Error("Bibliothèque PC indisponible.");
   const directValues=[...new Set(window.MonPanierVision.candidates(values).map(candidate=>candidate.literal))];
-  // Do not auto-select from an incomplete candidate set.
   const direct=directValues.length<=60?await library.exact(directValues):[];
   if(direct.length){
-   const exactDirect=window.MonPanierVision.match(values,direct.map(hit=>hit.row)).filter(hit=>hit.kind==='exact');
-   if(exactDirect.length){const top=exactDirect.filter(hit=>hit.score===exactDirect[0].score).map(hit=>hit.row);return top.length===1?{row:top[0],ready:true}:{rows:top};}
+   const result=decideExact(window.MonPanierVision.match(values,direct.map(hit=>hit.row)).filter(hit=>hit.kind==="exact"),barcode);
+   if(result)return result;
   }
   const catalog=await library.catalogIndex();
   if(!catalog.length)throw Error("Bibliothèque PC vide.");
   const index=window.MonPanierVision.match(values,catalog);
-  const exact=index.filter(x=>x.kind==="exact");
-  if(exact.length){
-   const top=exact.filter(x=>x.score===exact[0].score).map(x=>x.row);
-   if(top.length===1)return {row:top[0],ready:true};
-   return {rows:top};
-  }
+  const result=decideExact(index.filter(hit=>hit.kind==="exact"),barcode);
+  if(result)return result;
   const names=recognizedNames(values).filter(n=>n.confidence!==110);
   const rows=matchNames(names,catalog);
-  if(rows.length){
-   const groups=new Set(rows.map(row=>nameKey(displayName(row))));
-   if(groups.size===1&&rows.length===1&&names.some(n=>n.confidence>=75&&nameKey(n.brand)===nameKey(rows[0].brand)&&nameKey(n.model)===nameKey(rows[0].model)))return {row:rows[0],ready:rows[0].reference_kind==="series"};
-   return {rows};
-  }
+  if(rows.length)return {rows};
   const corrected=index.filter(x=>x.kind==="ocr_correction").map(x=>x.row);
   if(corrected.length)return {rows:corrected,corrected:true};
   return {};
@@ -304,7 +303,7 @@
      codeValues=await bounded(codes(c),15000).catch(()=>[]);
      if(id!==job)return;
      const refs=[...new Set(codeValues.flatMap(v=>valid(v)?[v]:tokens(v)))];
-     const matches=admin&&codeValues.length?await verifiedScan(codeValues).catch(()=>({})):{};
+     const matches=admin&&codeValues.length?await verifiedScan(codeValues,true).catch(()=>({})):{};
      if(id!==job||!dlg.open)return;
      ocr.hidden=false;
      if(admin?matches.ready:refs.length>0){const resolved=await choices(refs,codeValues,null,admin?matches:null);if(!resolved&&id===job&&dlg.open)await ocr.onclick()}
