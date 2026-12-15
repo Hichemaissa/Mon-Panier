@@ -110,27 +110,28 @@
   const score=Math.max(...matches.map(x=>x.name.confidence));
   return [...new Set(matches.filter(x=>x.name.confidence===score).flatMap(x=>x.rows))];
  }
- function decideExact(hits,barcode=false){
+ function decideExact(hits,values){
   const unique=[...new Map(hits.map(hit=>[JSON.stringify([hit.row.reference,hit.row.brand,hit.row.model]),hit])).values()];
   if(!unique.length)return null;
   if(unique.length>1)return {rows:unique.map(hit=>hit.row)};
-  const hit=unique[0];
-  // An unlabeled OCR token can be a serial or a component number.
-  return {row:hit.row,ready:barcode||hit.score>=120};
+  const hit=unique[0],ref=normalizeReference(hit.row.reference);
+  const observations=values.filter(value=>window.MonPanierVision.candidates([value]).some(c=>c.explicit&&c.literal===ref)).length;
+  // Auto-select only after at least two labeled readings agree; a bare barcode can be a serial.
+  return {row:hit.row,ready:hit.score>=120&&observations>=2};
  }
- async function verifiedScan(values,barcode=false){
+ async function verifiedScan(values){
   const library=window.MonPanierPCModels;
   if(!library?.catalogIndex)throw Error("Bibliothèque PC indisponible.");
   const directValues=[...new Set(window.MonPanierVision.candidates(values).map(candidate=>candidate.literal))];
   const direct=directValues.length<=60?await library.exact(directValues):[];
   if(direct.length){
-   const result=decideExact(window.MonPanierVision.match(values,direct.map(hit=>hit.row)).filter(hit=>hit.kind==="exact"),barcode);
+   const result=decideExact(window.MonPanierVision.match(values,direct.map(hit=>hit.row)).filter(hit=>hit.kind==="exact"),values);
    if(result)return result;
   }
   const catalog=await library.catalogIndex();
   if(!catalog.length)throw Error("Bibliothèque PC vide.");
   const index=window.MonPanierVision.match(values,catalog);
-  const result=decideExact(index.filter(hit=>hit.kind==="exact"),barcode);
+  const result=decideExact(index.filter(hit=>hit.kind==="exact"),values);
   if(result)return result;
   const names=recognizedNames(values).filter(n=>n.confidence!==110);
   const rows=matchNames(names,catalog);
@@ -303,7 +304,7 @@
      codeValues=await bounded(codes(c),15000).catch(()=>[]);
      if(id!==job)return;
      const refs=[...new Set(codeValues.flatMap(v=>valid(v)?[v]:tokens(v)))];
-     const matches=admin&&codeValues.length?await verifiedScan(codeValues,true).catch(()=>({})):{};
+     const matches=admin&&codeValues.length?await verifiedScan(codeValues).catch(()=>({})):{};
      if(id!==job||!dlg.open)return;
      ocr.hidden=false;
      if(admin?matches.ready:refs.length>0){const resolved=await choices(refs,codeValues,null,admin?matches:null);if(!resolved&&id===job&&dlg.open)await ocr.onclick()}
