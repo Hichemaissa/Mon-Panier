@@ -141,7 +141,7 @@
  window.mpScan=function(field,admin=false){
   if(field.parentElement.querySelector('.mp-scan-btn'))return;
   const btn=document.createElement('button');btn.type='button';btn.className='mp-scan-btn';
-  btn.textContent='▥  Identifier le PC (Vision V15)';field.after(btn);
+  btn.textContent='▥  Identifier le PC (Vision V16)';field.after(btn);
   btn.onclick=()=>{
    if(field.disabled)return;
    const dlg=document.createElement('dialog');dlg.className='mp-reader';dlg.setAttribute('aria-label','Scanner la référence');
@@ -151,9 +151,9 @@
    let url,job=0,worker,stream,torch=false;
    const camera=get("[data-camera]"),video=camera.querySelector("video"),capture=get("[data-capture]"),lamp=get("[data-torch]");
    function closeCamera(){stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;camera.hidden=capture.hidden=lamp.hidden=true;torch=false}
-   get("[data-live]").onclick=async()=>{stop();closeCamera();const id=job;try{if(!navigator.mediaDevices?.getUserMedia)throw Error("camera");const incoming=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});if(id!==job||!dlg.open){incoming.getTracks().forEach(t=>t.stop());return}stream=incoming;video.srcObject=stream;camera.hidden=capture.hidden=false;const track=stream.getVideoTracks()[0];lamp.hidden=!track.getCapabilities?.().torch;status.textContent="Placez uniquement le texte du modèle dans le cadre orange.";}catch{status.textContent="Caméra indisponible. Prenez une photo ou choisissez une image.";}};
+   get("[data-live]").onclick=async()=>{stop();closeCamera();const id=job;try{if(!navigator.mediaDevices?.getUserMedia)throw Error("camera");const incoming=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:1920},height:{ideal:1080}}});if(id!==job||!dlg.open){incoming.getTracks().forEach(t=>t.stop());return}stream=incoming;video.srcObject=stream;camera.hidden=capture.hidden=false;const track=stream.getVideoTracks()[0];lamp.hidden=!track.getCapabilities?.()?.torch;status.textContent="Placez uniquement le texte du modèle dans le cadre orange.";}catch{status.textContent="Caméra indisponible. Prenez une photo ou choisissez une image.";}};
    lamp.onclick=async()=>{try{const track=stream?.getVideoTracks()[0];if(!track)return;await track.applyConstraints({advanced:[{torch:!torch}]});torch=!torch}catch{lamp.hidden=true}};
-   capture.onclick=()=>{if(!video.videoWidth)return;const canvas=document.createElement("canvas"),w=video.videoWidth,h=video.videoHeight;canvas.width=Math.round(w*.88);canvas.height=Math.round(h*.5);canvas.getContext("2d").drawImage(video,w*.06,h*.25,w*.88,h*.5,0,0,canvas.width,canvas.height);closeCamera();canvas.toBlob(blob=>{if(blob&&dlg.open)read(blob)},"image/jpeg",.95)};
+   capture.onclick=()=>{if(!video.videoWidth)return;const canvas=document.createElement("canvas"),w=video.videoWidth,h=video.videoHeight;canvas.width=Math.round(w*.88);canvas.height=Math.round(h*.5);canvas.getContext("2d").drawImage(video,w*.06,h*.25,w*.88,h*.5,0,0,canvas.width,canvas.height);const captureJob=job;closeCamera();canvas.toBlob(blob=>{if(blob&&dlg.open&&captureJob===job)read(blob)},"image/jpeg",.95)};
    function stop(){closeCamera();job++;if(url)URL.revokeObjectURL(url);worker?.terminate();worker=null}
    dlg.onclose=()=>{stop();dlg.remove()};
    get('[data-close]').onclick=()=>dlg.close();
@@ -245,8 +245,9 @@
      const c=document.createElement('canvas'),scale=Math.min(1,3200/Math.max(width,height));
      c.width=Math.max(1,Math.round(width*scale));c.height=Math.max(1,Math.round(height*scale));c.getContext('2d').drawImage(source,0,0,c.width,c.height);bitmap?.close();
      status.textContent="Photo chargée. Lecture du code et du texte…";
-     let codeValues=[];
+     let codeValues=[],ocrBusy=false;
      ocr.onclick=async()=>{
+      if(ocrBusy||id!==job)return;ocrBusy=true;const raw=[...codeValues];
       ocr.hidden=true;status.textContent='Lecture du texte… Le premier chargement peut prendre un moment.';
       try{
        await bounded(load('https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js'),20000);
@@ -256,10 +257,10 @@
        try{w=await bounded(starting,45000)}catch(err){starting.then(late=>late.terminate()).catch(()=>{});throw err}if(id!==job){w.terminate();return}
        worker=w;await w.setParameters({tessedit_pageseg_mode:"11",preserve_interword_spaces:"1"});const result=await bounded(w.recognize(window.MonPanierVision.imageVariant(c,{mode:"gray",target:2400})),40000);
        if(id===job){
-        const raw=[result.data.text,...codeValues];
+        raw.push(result.data.text);
         const first=recognizedNames(raw);
         // Never stop at a weak isolated token; try enlarged label regions first.
-        const exact=await exactModels(raw);
+        const exact=admin?[]:await exactModels(raw);
         if(id!==job)return;
         if(admin? (await verifiedScan(raw).catch(()=>({}))).ready : (exact.length||first.some(n=>n.confidence>=75))){if(id===job)await choices([],raw,exact);return}
         for(const variant of [{mode:"sharpen",target:2200},{x:.1,y:.32,w:.8,h:.66,mode:"adaptive",target:2000},{x:.1,y:.32,w:.8,h:.66,mode:"sharpen",target:2200}]){
@@ -269,7 +270,7 @@
          const second=await bounded(w.recognize(enhanced),24000);
          if(id!==job)return;
          if(second)raw.push(second.data.text);
-         const exactNow=await exactModels(raw);
+         const exactNow=admin?[]:await exactModels(raw);
          if(id!==job)return;
          if(admin? (await verifiedScan(raw).catch(()=>({}))).ready : (exactNow.length||recognizedNames(raw).some(n=>n.confidence>=75))){if(id===job)await choices([],raw,exactNow);return}
         }
@@ -277,12 +278,11 @@
        }
       }catch{
        if(id===job){
-        const candidates=codeValues.filter(valid);
-        if(candidates.length)await choices([],codeValues);
+        if(raw.length)await choices([],raw);
         else status.textContent='Lecture indisponible. Saisissez le modèle manuellement.';
        }
       }
-      finally{if(id===job){worker?.terminate();worker=null;ocr.hidden=false}}
+      finally{ocrBusy=false;if(id===job){worker?.terminate();worker=null;ocr.hidden=false}}
      };
      codeValues=await bounded(codes(c),15000).catch(()=>[]);
      if(id!==job)return;
