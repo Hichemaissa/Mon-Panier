@@ -16,8 +16,8 @@
  const status=panel.querySelector('[role="status"]');
  const results=panel.querySelector("ul");
  const details=panel.querySelector("[data-pc-model-details]");
- const columns="reference,brand,model,reference_kind,battery,screen,keyboard,source";
- const partFields=[["battery","Batterie"],["screen","Écran"],["keyboard","Clavier"]];
+ const columns="reference,brand,model,reference_kind,battery,screen,keyboard,carcasse,source";
+ const partFields=[["battery","Batterie"],["screen","Écran"],["keyboard","Clavier"],["carcasse","Carcasse"]];
  let version=0,timer,indexPromise=null,indexTime=0;
  async function catalogIndex(){if(indexPromise&&Date.now()-indexTime<300000)return indexPromise;indexTime=Date.now();indexPromise=(async()=>{const rows=[];for(let start=0;start<20000;start+=500){const {data,error}=await db.from("pc_model_references").select(columns).order("reference").range(start,start+499).abortSignal(AbortSignal.timeout(8000));if(error)throw error;rows.push(...(data||[]));if(!data||data.length<500)break;}return rows})().catch(e=>{indexPromise=null;throw e});return indexPromise}
  async function resolveOCR(values){try{return window.MonPanierVision.match(values,await catalogIndex())}catch{return []}}
