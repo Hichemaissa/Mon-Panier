@@ -113,8 +113,9 @@
  async function verifiedScan(values){
   const library=window.MonPanierPCModels;
   if(!library?.catalogIndex)throw Error("Bibliothèque PC indisponible.");
-  const directValues=[...new Set(values.flatMap(value=>tokens(String(value||'').toUpperCase())).map(normalizeReference))];
-  const direct=await library.exact(directValues);
+  const directValues=[...new Set(window.MonPanierVision.candidates(values).map(candidate=>candidate.literal))];
+  // Do not auto-select from an incomplete candidate set.
+  const direct=directValues.length<=60?await library.exact(directValues):[];
   if(direct.length){
    const exactDirect=window.MonPanierVision.match(values,direct.map(hit=>hit.row)).filter(hit=>hit.kind==='exact');
    if(exactDirect.length){const top=exactDirect.filter(hit=>hit.score===exactDirect[0].score).map(hit=>hit.row);return top.length===1?{row:top[0],ready:true}:{rows:top};}
