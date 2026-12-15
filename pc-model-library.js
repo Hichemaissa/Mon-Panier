@@ -23,14 +23,23 @@
  async function resolveOCR(values){try{return window.MonPanierVision.match(values,await catalogIndex())}catch{return []}}
  const fullName=row=>row.model.toLowerCase().startsWith(row.brand.toLowerCase()+" ")?row.model:row.brand+" "+row.model;
  const normalize=value=>String(value??"").normalize("NFKC").trim().toUpperCase().replace(/[‐‑‒–—−]/g,"-");
+ const exactCache=new Map();
  async function exact(references){
-  const codes=[...new Set(references.map(normalize))].filter(ref=>/^[A-Z0-9][A-Z0-9-]{2,64}$/.test(ref)).slice(0,60);
+  const codes=[...new Set(references.map(normalize))].filter(ref=>/^[A-Z0-9][A-Z0-9-]{2,64}$/.test(ref)).sort().slice(0,60);
   if(!codes.length)return [];
-  try{
+  const key=codes.join("|"),now=Date.now(),cached=exactCache.get(key);
+  if(cached&&cached.until>now)return cached.promise;
+  if(exactCache.size>=150)exactCache.delete(exactCache.keys().next().value);
+  const entry={until:now+30000,promise:null};
+  entry.promise=(async()=>{
    const {data,error}=await db.from("pc_model_references").select(columns).in("reference",codes).abortSignal(AbortSignal.timeout(6000));
    if(error)throw error;
-   return (data||[]).map(row=>({ref:row.reference,name:fullName(row),row}));
-  }catch{return []}
+   const rows=(data||[]).map(row=>({ref:row.reference,name:fullName(row),row}));
+   entry.until=Date.now()+(rows.length?30000:3000);
+   return rows;
+  })().catch(()=>{if(exactCache.get(key)===entry)exactCache.delete(key);return []});
+  exactCache.set(key,entry);
+  return entry.promise;
  }
  function show(row){
   details.replaceChildren();details.hidden=!row;
@@ -142,7 +151,7 @@
   const term=search.value.trim();
   if(term.length<2){status.textContent="Saisissez au moins 2 caractères ou scannez une étiquette.";return}
   status.textContent="Recherche…";
-  if(immediate)run(term,id);else timer=setTimeout(()=>run(term,id),250);
+  if(immediate)run(term,id);else timer=setTimeout(()=>run(term,id),180);
  }
  search.addEventListener("input",event=>{if(event.detail?.pcModel)choose(event.detail.pcModel);else schedule()});
  search.addEventListener("keydown",event=>{if(event.key==="Enter"){event.preventDefault();schedule(true)}});
