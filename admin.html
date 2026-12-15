@@ -288,7 +288,7 @@ function lookupPcParts(){
  const version=++pcLookupVersion;clearTimeout(pcLookupTimer);autofillPcParts();
  const ref=normalizePcModel($("#p-pc-ref").value);
  if(ref.length<3)return;
- pcLookupTimer=setTimeout(()=>lookupLibraryParts(ref,version),180);
+ pcLookupTimer=setTimeout(()=>lookupLibraryParts(ref,version),100);
 }
 $("#p-pc-ref").addEventListener("input",lookupPcParts);
 $("#product-form").addEventListener("reset",()=>{++pcLookupVersion;clearTimeout(pcLookupTimer)});
@@ -528,5 +528,5 @@ $("#category-form").onsubmit=async e=>{
 };
 
 start().catch(e=>notify(e.message,true));
-</script><script src="./acer/models.js"></script><script src="./pc-model-library.js?v=16"></script><script src="./pc-vision-engine.js?v=3"></script><script src="./pc-scan.js?v=20"></script><script src="./branding.js"></script><script src="./reseller-admin.js?v=6"></script>
+</script><script src="./acer/models.js"></script><script src="./pc-model-library.js?v=17"></script><script src="./pc-vision-engine.js?v=3"></script><script src="./pc-scan.js?v=21"></script><script src="./branding.js"></script><script src="./reseller-admin.js?v=6"></script>
 </body></html>
