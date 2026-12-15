@@ -78,8 +78,17 @@
   const brand=nameKey(row.brand),model=nameKey(row.model),ref=nameKey(row.reference),full=nameKey(fullName(row));
   const sameBrand=index.filter(r=>nameKey(r.brand)===brand);
   const exact=sameBrand.filter(r=>ref&&nameKey(r.reference)===ref);
-  if(exact.length)return exact;
-  return sameBrand.filter(r=>nameKey(r.model)===model||nameKey(fullName(r))===full||nameKey(r.reference)===model);
+  const byName=sameBrand.filter(r=>nameKey(r.model)===model||nameKey(fullName(r))===full||nameKey(r.reference)===model);
+  return [...new Set([...exact,...byName])];
+ }
+ function listConfigurations(matches,selected){
+  for(const match of matches){
+   if(match===selected)continue;
+   const li=document.createElement("li"),b=document.createElement("button");
+   b.type="button";
+   b.textContent=fullName(match)+" — "+match.reference+" · "+(match.reference_kind==="series"?"Série":"Configuration");
+   b.onclick=()=>choose(match);li.append(b);results.append(li);
+  }
  }
  async function choose(row){
   const id=++version;clearTimeout(timer);search.value=fullName(row);results.replaceChildren();details.hidden=true;
@@ -89,12 +98,15 @@
    const index=await catalogIndex();if(id!==version)return;
    const matches=matchScannedRow(row,index);
    const series=matches.filter(r=>r.reference_kind==="series");
-   if(series.length===1){show(series[0]);status.textContent="Série retrouvée — vérifiez les variantes.";return}
+   if(series.length===1){
+    show(series[0]);listConfigurations(matches,series[0]);
+    status.textContent=matches.length>1?"Série retrouvée — choisissez la configuration exacte ci-dessus pour ses pièces.":"Série retrouvée — vérifiez les variantes.";return;
+   }
    if(matches.length===1&&nameKey(matches[0].reference)===nameKey(row.reference)){show(matches[0]);status.textContent="Référence retrouvée.";return}
    if(matches.length){
     show(row);
     status.textContent="Modèle reconnu. Confirmez la configuration pour afficher les pièces.";
-    for(const match of matches){const li=document.createElement("li"),b=document.createElement("button");b.type="button";b.textContent=fullName(match)+" — "+match.reference;b.onclick=()=>choose(match);li.append(b);results.append(li)}return;
+    listConfigurations(matches,null);return;
    }
    show(row);status.textContent="Nom reconnu, mais aucune fiche de pièces correspondante dans la bibliothèque.";
   }catch(e){if(id===version){show(row);status.textContent="Bibliothèque indisponible. Réessayez."}}
