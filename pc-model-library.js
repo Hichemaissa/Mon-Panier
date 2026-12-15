@@ -120,13 +120,15 @@
   const found=rows.filter(row=>nameKey(row.reference).includes(q)||nameKey(fullName(row)).includes(q));
   return {rows:found.slice(0,50),exact:false,total:found.length};
  }
- async function lookup(term){return findCatalog(term,await catalogIndex())}
+ async function lookup(term){
+  const direct=await exact([term]);
+  const rows=direct.map(hit=>hit.row);
+  if(rows.length)return {rows,exact:rows.length===1,total:rows.length};
+  return findCatalog(term,await catalogIndex());
+ }
  async function run(term,id){
   try{
-   const direct=await exact([term]);
-   if(id!==version)return;
-   const directRows=direct.map(hit=>hit.row);
-   const found=directRows.length?{rows:directRows,exact:directRows.length===1,total:directRows.length}:await lookup(term);
+   const found=await lookup(term);
    if(id!==version)return;
    const rows=found.rows;
    status.textContent=found.total?found.total+" résultat(s)"+(found.total>rows.length?" — affinez la recherche.":"."):"Aucun modèle trouvé. Vérifiez la référence ou essayez un nom de série.";
