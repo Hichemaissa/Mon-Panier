@@ -260,7 +260,7 @@ async function lookupLibraryParts(ref,version){
   if(!window.MonPanierPCModels?.lookup)throw Error("Bibliothèque indisponible");
   const found=await window.MonPanierPCModels.lookup(ref);
   if(version!==pcLookupVersion||normalizePcModel($("#p-pc-ref").value)!==ref)return;
-  const key=v=>String(v||"").normalize("NFKC").toUpperCase().replace(/[^A-Z0-9]/g,"");
+  const key=v=>String(v||"").normalize("NFKC").trim().toUpperCase().replace(/[‐-‒–—−]/g,"-").replace(/\s+/g," ");
   const unique=found.rows.length===1&&found.total===1;
   const candidate=found.rows[0];
   const exactName=unique&&candidate.reference_kind==="series"&&(key(candidate.model)===key(ref)||key(window.MonPanierPCModels.fullName(candidate))===key(ref));
@@ -528,5 +528,5 @@ $("#category-form").onsubmit=async e=>{
 };
 
 start().catch(e=>notify(e.message,true));
-</script><script src="./acer/models.js"></script><script src="./pc-model-library.js?v=15"></script><script src="./pc-vision-engine.js?v=2"></script><script src="./pc-scan.js?v=18"></script><script src="./branding.js"></script><script src="./reseller-admin.js?v=6"></script>
+</script><script src="./acer/models.js"></script><script src="./pc-model-library.js?v=16"></script><script src="./pc-vision-engine.js?v=3"></script><script src="./pc-scan.js?v=19"></script><script src="./branding.js"></script><script src="./reseller-admin.js?v=6"></script>
 </body></html>
