@@ -533,8 +533,8 @@ start().catch(e=>notify(e.message,true));
 (function(){
 const kind=document.getElementById("entry-kind"), form=document.getElementById("product-form"), mount=document.getElementById("entry-reseller"), rs=document.getElementById("rs-form"), add=document.getElementById("add");
 if(!kind||!form||!mount||!rs)return;
-const home=document.createComment("reseller form home");rs.before(home);
-function switchEntry(){const active=kind.value==="revendeur";form.classList.toggle("hidden",active);if(active){mount.append(rs);window.MonPanierResellerAdmin?.load()}else{home.after(rs)}}
+const home=document.createComment("reseller form home");rs.before(home);const msg=document.getElementById("rs-msg"), msgHome=document.createComment("reseller status home");if(msg)msg.before(msgHome);
+function switchEntry(){const active=kind.value==="revendeur";form.classList.toggle("hidden",active);if(active){mount.append(rs);if(msg)mount.append(msg);window.MonPanierResellerAdmin?.load()}else{home.after(rs);if(msg)msgHome.after(msg)}}
 kind.addEventListener("change",switchEntry);
 add.addEventListener("click",()=>{kind.value="standard";switchEntry();document.getElementById("entry-kind-label").hidden=false});
 document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.tab!=="products"){kind.value="standard";switchEntry()}}));
