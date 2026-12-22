@@ -61,7 +61,7 @@ function art(p){
  return prefix+main+"</svg>";
 }
 
-function isComputerCategory(category){return ["laptops","desktops"].includes(category)}
+function isComputerCategory(category){const cats=window.monPanierCategories||[], c=cats.find(x=>x.slug===category);return ["laptops","desktops"].includes(cats.find(x=>x.id===c?.parent_id)?.slug||category)}
 function readComputerSpecs(p){
  const raw=String(p?.specs||"");
  const result={description:raw,generation:"",ram:"",storage:""};
@@ -184,7 +184,7 @@ function updateCatalogURL(){
  history.replaceState(null,"",url);
 }
 function renderProducts(){
- const cats=window.monPanierCategories||[], selected=cats.find(c=>c.slug===state.cat), parent=selected?.parent_id?cats.find(c=>c.id===selected.parent_id):selected, children=parent?cats.filter(c=>c.parent_id===parent.id):[]; let sub=document.getElementById("subcategory-filters"); if(!sub){sub=document.createElement("div");sub.id="subcategory-filters";sub.style.cssText="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0";document.querySelector("#resultsHint")?.before(sub)} sub.replaceChildren();if(children.length){for(const c of [parent,...children]){const b=document.createElement("button");b.className="filter"+(state.cat===c.slug?" active":"");b.textContent=c===parent?"Tous : "+c.name:c.name;b.onclick=()=>setCategory(c.slug);sub.append(b)}}
+ const cats=window.monPanierCategories||[], selected=cats.find(c=>c.slug===state.cat), parent=selected?.parent_id?cats.find(c=>c.id===selected.parent_id):selected, children=parent?cats.filter(c=>c.parent_id===parent.id):[]; let sub=document.getElementById("subcategory-filters"); if(!sub){sub=document.createElement("div");sub.id="subcategory-filters";sub.style.cssText="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0";document.querySelector("#resultsHint")?.before(sub)} sub.replaceChildren();if(children.length){for(const c of [parent,...children]){const b=document.createElement("button");b.className="filter"+(state.cat===c.slug?" active":"");b.dataset.category=c.slug;b.textContent=c===parent?"Tous : "+c.name:c.name;b.onclick=()=>setCategory(c.slug);sub.append(b)}}
 
  document.getElementById("parts-search")?.remove();
  const q=state.query.trim().toLowerCase();
