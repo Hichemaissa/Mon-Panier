@@ -33,7 +33,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 <div class="grid"><div class="stat"><span>Produits actifs</span><strong id="count-products">—</strong></div><details class="stat" id="low-stock-details"><summary style="cursor:pointer"><span>Stock faible (1–3)</span><strong id="count-low">—</strong><small>Voir les produits</small></summary><div id="low-stock-list" style="margin-top:12px">Chargement…</div></details><details class="stat" id="out-stock-details"><summary style="cursor:pointer"><span>Rupture de stock</span><strong id="count-out">—</strong><small>Voir les produits</small></summary><div id="out-stock-list" style="margin-top:12px">Chargement…</div></details><div class="stat"><span>Commandes</span><strong id="count-orders">—</strong></div><div class="stat"><span>Montant annuel livré</span><strong id="count-total">—</strong></div></div>
 <div class="flex tabs"><button class="on" data-tab="products">Produits et stock</button><button type="button" data-tab="reseller">Espace Revendeur</button><button data-tab="categories">Catégories</button><button data-tab="orders">Commandes</button><button data-tab="settings">Paramètres</button></div>
 <div id="view-products"><div class="panel"><div class="flex between"><h2>Catalogue</h2><button class="primary" id="add">+ Nouveau produit</button><button id="seed-suggestions" type="button" title="Ajouter 2 exemples par catégorie avec prix indicatifs, en brouillon">+ 8 produits suggérés</button></div><div class="flex search-controls"><label>Rechercher<input id="product-search" type="search" placeholder="Nom, catégorie, caractéristiques"></label><label>Catégorie<select id="product-filter"><option value="all">Toutes</option><option value="laptops">PC portables</option><option value="desktops">PC de bureau</option><option value="screens">Écrans</option><option value="accessories">Accessoires</option></select></label></div><div class="scroll"><table><thead><tr><th>Nom</th><th>Catégorie</th><th>Prix</th><th>Stock</th><th>Visible</th><th>Actions</th></tr></thead><tbody id="product-list"></tbody></table></div></div>
-<div class="panel hidden" id="editor"><h2 id="editor-title">Nouveau produit</h2><label id="entry-kind-label">Type de produit<select id="entry-kind"><option value="standard">Produit catalogue (PC, accessoires…)</option><option value="revendeur">Espace Revendeur</option></select></label><div id="entry-reseller"></div><form id="product-form"><input id="p-id" type="hidden"><div class="fields"><label>Nom<input id="p-name" required maxlength="120"></label><label>Catégorie<select id="p-category"><option value="laptops">PC portables</option><option value="desktops">PC de bureau</option><option value="screens">Écrans</option><option value="accessories">Accessoires</option></select></label><label>Prix (DA)<input id="p-price" required type="number" min="0" step="0.01"></label><label>Ancien prix (DA)<input id="p-old" type="number" min="0" step="0.01"></label><label>Stock<input id="p-stock" type="number" min="0" step="1" required value="0"></label><label>Badge<input id="p-badge" maxlength="60"></label><label style="grid-column:1/-1">Description / caractéristiques<input id="p-specs" maxlength="500"></label><fieldset id="computer-fields" hidden style="grid-column:1/-1;border:1px solid #eed6c0;border-radius:12px;padding:12px;margin:0;min-width:0"><legend>Configuration du PC</legend><div class="fields"><label>Génération du processeur<input id="p-generation" maxlength="60" placeholder="Ex. 12e génération"></label><label>RAM<input id="p-ram" maxlength="60" placeholder="Ex. 16 Go DDR4"></label><label>Stockage<input id="p-storage" maxlength="100" placeholder="Ex. SSD 512 Go"></label><div><label for="p-pc-ref">Référence modèle PC</label><input id="p-pc-ref" maxlength="65" placeholder="Modèle / MTM, sans S/N"><small style="display:block">Saisissez la référence exacte : les types de pièces documentés se remplissent automatiquement.</small></div><label>Batterie réf<input id="p-battery" maxlength="250" placeholder="Référence sur la pièce"></label><label>Écran réf<input id="p-screen" maxlength="250" placeholder="Référence sur la pièce"></label><label>Clavier réf<input id="p-keyboard" maxlength="250" placeholder="Référence sur la pièce"></label><label>Carcasse réf<input id="p-carcasse" maxlength="250" placeholder="Référence sur la pièce"></label></div></fieldset><label>Adresse image HTTPS<input id="p-image" type="url"></label><label>Ou image principale<input id="p-upload" type="file" accept="image/jpeg,image/png,image/webp"></label><label>Publier<select id="p-active"><option value="true">Oui</option><option value="false">Non</option></select></label></div>
+<div class="panel hidden" id="editor"><h2 id="editor-title">Nouveau produit</h2><label>Catégorie<select id="p-category"><option value="laptops">PC portables</option><option value="desktops">PC de bureau</option><option value="screens">Écrans</option><option value="accessories">Accessoires</option></select></label><div id="entry-reseller"></div><form id="product-form"><input id="p-id" type="hidden"><div class="fields"><label>Nom<input id="p-name" required maxlength="120"></label><label>Prix (DA)<input id="p-price" required type="number" min="0" step="0.01"></label><label>Ancien prix (DA)<input id="p-old" type="number" min="0" step="0.01"></label><label>Stock<input id="p-stock" type="number" min="0" step="1" required value="0"></label><label>Badge<input id="p-badge" maxlength="60"></label><label style="grid-column:1/-1">Description / caractéristiques<input id="p-specs" maxlength="500"></label><fieldset id="computer-fields" hidden style="grid-column:1/-1;border:1px solid #eed6c0;border-radius:12px;padding:12px;margin:0;min-width:0"><legend>Configuration du PC</legend><div class="fields"><label>Génération du processeur<input id="p-generation" maxlength="60" placeholder="Ex. 12e génération"></label><label>RAM<input id="p-ram" maxlength="60" placeholder="Ex. 16 Go DDR4"></label><label>Stockage<input id="p-storage" maxlength="100" placeholder="Ex. SSD 512 Go"></label><div><label for="p-pc-ref">Référence modèle PC</label><input id="p-pc-ref" maxlength="65" placeholder="Modèle / MTM, sans S/N"><small style="display:block">Saisissez la référence exacte : les types de pièces documentés se remplissent automatiquement.</small></div><label>Batterie réf<input id="p-battery" maxlength="250" placeholder="Référence sur la pièce"></label><label>Écran réf<input id="p-screen" maxlength="250" placeholder="Référence sur la pièce"></label><label>Clavier réf<input id="p-keyboard" maxlength="250" placeholder="Référence sur la pièce"></label><label>Carcasse réf<input id="p-carcasse" maxlength="250" placeholder="Référence sur la pièce"></label></div></fieldset><label>Adresse image HTTPS<input id="p-image" type="url"></label><label>Ou image principale<input id="p-upload" type="file" accept="image/jpeg,image/png,image/webp"></label><label>Publier<select id="p-active"><option value="true">Oui</option><option value="false">Non</option></select></label></div>
 <div class="warning hidden" id="gallery-notice">Pour activer les albums de photos, exécutez <code>supabase/migration-product-gallery.sql</code> dans Supabase SQL Editor. Les autres fonctions du catalogue continuent de marcher.</div>
 <div class="fields">
 <label>Autres photos du même produit (2 à 12) <input id="p-gallery-upload" type="file" accept="image/jpeg,image/png,image/webp" multiple></label>
@@ -299,9 +299,18 @@ $("#product-form").addEventListener("reset",()=>{
 });
 $("#p-category").addEventListener("change",syncComputerFields);
 syncComputerFields();
+function offerReseller(){
+ const select=$("#p-category");
+ for(const o of [...select.options])if(o.dataset.reseller)o.remove();
+ if($("#p-id").value||!window.MonPanierResellerAdmin)return;
+ const option=new Option("Espace Revendeur","__reseller__");
+ option.dataset.reseller="1";
+ select.add(option);
+}
 function edit(p){
 $("#product-form").reset();
 $("#p-id").value=p?.id||"";
+offerReseller();
 $("#p-name").value=p?.name||"";
 if(p?.category&&!Array.from($("#p-category").options).some(o=>o.value===p.category))$("#p-category").add(new Option(p.category,p.category));
 $("#p-category").value=p?.category||($("#p-category").options[0]?.value||"");
@@ -328,6 +337,7 @@ $("#p-gallery-preview").innerHTML=display.map((url,i)=>'<img src="'+safe(url)+'"
 $("#p-active").value=String(p?.is_active??true);
 $("#editor-title").textContent=p?"Modifier le produit":"Nouveau produit";
 $("#editor").classList.remove("hidden");
+$("#p-category").dispatchEvent(new Event("entrychange"));
 $("#editor").scrollIntoView({behavior:"smooth"});
 }
 $("#product-search").addEventListener("input",render);
@@ -383,6 +393,7 @@ if(ed)edit(store.products.find(p=>p.id===ed.dataset.edit));
 if(tg){const p=store.products.find(p=>p.id===tg.dataset.toggle);if(!p)return;const {error}=await db.from("products").update({is_active:!p.is_active,updated_at:new Date().toISOString()}).eq("id",p.id);if(error)notify(error.message,true);else await load()}
 };
 $("#product-form").onsubmit=async e=>{
+ if($("#p-category").value==="__reseller__"){e.preventDefault();return}
 e.preventDefault();
 const id=$("#p-id").value,cat=$("#p-category").value,price=Number($("#p-price").value),stock=Number($("#p-stock").value);
 if(!ready.products||!cat||!$("#p-name").value.trim()){notify("Catalogue indisponible ou nom/catégorie manquant.",true);return}
@@ -437,6 +448,7 @@ function renderCategoryManagement(){
  const current=$("#p-category").value,filter=$("#product-filter").value; const parent=$("#category-parent"),pv=parent.value;parent.replaceChildren(new Option("Catégorie principale",""),...cats.filter(c=>c.id&&!c.parent_id&&c.id!==$("#category-id").value&&!store.categories.some(x=>x.parent_id===$("#category-id").value)).map(c=>new Option(c.name,c.id)));parent.value=[...parent.options].some(o=>o.value===pv)?pv:"";
  $("#p-category").innerHTML=options.filter(c=>c.is_active!==false||store.products.some(p=>p.category===c.slug)).map(c=>'<option value="'+safe(c.slug)+'">'+safe((c.parent_id? (cats.find(x=>x.id===c.parent_id)?.name||"")+" › ":"")+c.name)+'</option>').join("");
  $("#product-filter").innerHTML='<option value="all">Toutes</option>'+options.map(c=>'<option value="'+safe(c.slug)+'">'+safe(c.name)+'</option>').join("");
+ offerReseller();
  if([...$("#p-category").options].some(x=>x.value===current))$("#p-category").value=current;
  syncComputerFields();
  if([...$("#product-filter").options].some(x=>x.value===filter))$("#product-filter").value=filter;
@@ -531,13 +543,19 @@ start().catch(e=>notify(e.message,true));
 </script><script src="./acer/models.js"></script><script src="./pc-model-library.js?v=17"></script><script src="./pc-vision-engine.js?v=3"></script><script src="./pc-scan.js?v=21"></script><script src="./branding.js"></script><script src="./reseller-admin.js?v=7"></script>
 <script>
 (function(){
-const kind=document.getElementById("entry-kind"), form=document.getElementById("product-form"), mount=document.getElementById("entry-reseller"), rs=document.getElementById("rs-form"), add=document.getElementById("add");
+const kind=document.getElementById("p-category"), form=document.getElementById("product-form"), mount=document.getElementById("entry-reseller"), rs=document.getElementById("rs-form"), add=document.getElementById("add");
 if(!kind||!form||!mount||!rs)return;
 const home=document.createComment("reseller form home");rs.before(home);const msg=document.getElementById("rs-msg"), msgHome=document.createComment("reseller status home");if(msg)msg.before(msgHome);
-function switchEntry(){const active=kind.value==="revendeur";form.classList.toggle("hidden",active);if(active){mount.append(rs);if(msg)mount.append(msg);window.MonPanierResellerAdmin?.load()}else{home.after(rs);if(msg)msgHome.after(msg)}}
+function switchEntry(){const active=kind.value==="__reseller__";form.classList.toggle("hidden",active);if(active){mount.append(rs);if(msg)mount.append(msg);window.MonPanierResellerAdmin?.load()}else{home.after(rs);if(msg)msgHome.after(msg)}}
 kind.addEventListener("change",switchEntry);
-add.addEventListener("click",()=>{window.MonPanierResellerAdmin?.newEntry?.();kind.value="standard";switchEntry();document.getElementById("entry-kind-label").hidden=false});
-document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{if(b.dataset.tab!=="products"){kind.value="standard";switchEntry()}}));
-document.getElementById("product-list").addEventListener("click",()=>{kind.value="standard";switchEntry();document.getElementById("entry-kind-label").hidden=true});
+kind.addEventListener("entrychange",()=>{
+ if(!document.getElementById("p-id").value)window.MonPanierResellerAdmin?.newEntry?.();
+ switchEntry();
+});
+document.querySelectorAll("[data-tab]").forEach(b=>b.addEventListener("click",()=>{
+ if(b.dataset.tab==="products"){if(!document.getElementById("editor").classList.contains("hidden"))switchEntry();return}
+ home.after(rs);if(msg)msgHome.after(msg);
+ if(kind.value==="__reseller__")document.getElementById("editor").classList.add("hidden");
+}));
 })();
 </script></body></html>
