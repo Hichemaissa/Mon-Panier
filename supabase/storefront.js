@@ -47,7 +47,7 @@ function renderCategoryLinks(categories){
 async function loadDynamicCategories(){
  const {data,error}=await db.from("categories").select("id,parent_id,name,slug,image_url").eq("is_active",true).order("sort_order").order("name").abortSignal(AbortSignal.timeout(12000));
  if(error){console.warn("Catégories non activées",error.message);return}
- const categories=(data||[]).filter(c=>c.slug&&c.name);
+ const active=(data||[]).filter(c=>c.slug&&c.name);const categories=active.filter(c=>!c.parent_id||active.some(p=>p.id===c.parent_id&&!p.parent_id));
  categories.forEach(c=>{categoryNames[c.slug]=c.name});
  state.cat=canonicalCategory(state.cat);
  if(state.cat!=="all"&&state.cat!=="espace-revendeur"&&!categories.some(c=>c.slug===state.cat))state.cat="all";
