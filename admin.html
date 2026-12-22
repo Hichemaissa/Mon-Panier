@@ -139,7 +139,7 @@ if(ready.orders&&!ready.items&&store.orders.length){$("#order-list").insertAdjac
  if(!ready.orders){$("#order-list").innerHTML='<tr><td colspan="5">Commandes indisponibles.</td></tr>';$("#count-orders").textContent="—";$("#count-total").textContent="—"}
 }
 
-function isComputerCategory(category){return ["laptops","desktops"].includes(category)}
+function isComputerCategory(category){const c=store.categories.find(x=>x.slug===category);return ["laptops","desktops"].includes(store.categories.find(x=>x.id===c?.parent_id)?.slug||category)}
 function readComputerSpecs(p){
  const raw=String(p?.specs||"");
  const result={description:raw,generation:"",ram:"",storage:""};
@@ -434,7 +434,7 @@ function resetCategory(){ $("#category-form").reset();$("#category-id").value=""
 function renderCategoryManagement(){
  const cats=[...store.categories,...initialCategories.filter(c=>!store.categories.some(d=>d.slug===c.slug))].sort((a,b)=>(a.sort_order??0)-(b.sort_order??0)||a.name.localeCompare(b.name,"fr"));
  const options=[...cats,...[...new Set(store.products.map(p=>p.category).filter(Boolean))].filter(slug=>!cats.some(c=>c.slug===slug)).map(slug=>({slug,name:slug,is_active:false}))];
- const current=$("#p-category").value,filter=$("#product-filter").value; const parent=$("#category-parent"),pv=parent.value;parent.replaceChildren(new Option("Catégorie principale",""),...cats.filter(c=>c.id&&!c.parent_id&&c.id!==$("#category-id").value).map(c=>new Option(c.name,c.id)));parent.value=pv;
+ const current=$("#p-category").value,filter=$("#product-filter").value; const parent=$("#category-parent"),pv=parent.value;parent.replaceChildren(new Option("Catégorie principale",""),...cats.filter(c=>c.id&&!c.parent_id&&c.id!==$("#category-id").value&&!store.categories.some(x=>x.parent_id===$("#category-id").value)).map(c=>new Option(c.name,c.id)));parent.value=[...parent.options].some(o=>o.value===pv)?pv:"";
  $("#p-category").innerHTML=options.filter(c=>c.is_active!==false||store.products.some(p=>p.category===c.slug)).map(c=>'<option value="'+safe(c.slug)+'">'+safe((c.parent_id? (cats.find(x=>x.id===c.parent_id)?.name||"")+" › ":"")+c.name)+'</option>').join("");
  $("#product-filter").innerHTML='<option value="all">Toutes</option>'+options.map(c=>'<option value="'+safe(c.slug)+'">'+safe(c.name)+'</option>').join("");
  if([...$("#p-category").options].some(x=>x.value===current))$("#p-category").value=current;
