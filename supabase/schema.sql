@@ -101,7 +101,7 @@ create policy "settings_admin" on public.shop_settings for update to authenticat
 using(public.is_shop_admin()) with check(public.is_shop_admin());
 
 -- Une commande passe exclusivement par la fonction: prix calculés côté serveur.
--- Le stock n'est pas décrémenté avant confirmation manuelle.
+-- Le stock est réservé atomiquement lors de la commande et restauré à l'annulation.
 create or replace function public.place_order(
  p_customer_name text, p_customer_phone text, p_customer_city text,
  p_customer_address text, p_notes text, p_items jsonb
@@ -122,7 +122,7 @@ begin
   raise exception 'Panier invalide'; end if;
  if jsonb_array_length(p_items) < 1 or jsonb_array_length(p_items) > 30 then
   raise exception 'Nombre de produits invalide'; end if;
- for v_item in select value from jsonb_array_elements(p_items) loop
+ for v_item in select value from jsonb_array_elements(p_items) order by value->>'id' loop
    v_product_id := v_item->>'id';
    if v_product_id is null or v_product_id = any(v_seen)
      or coalesce(v_item->>'qty','') !~ '^[0-9]{1,2}$'
@@ -130,9 +130,10 @@ begin
    v_qty := (v_item->>'qty')::integer;
    if v_qty < 1 or v_qty > 99 then raise exception 'Quantité invalide'; end if;
    select * into v_product from public.products
-    where id=v_product_id and is_active=true;
+    where id=v_product_id and is_active=true for update;
    if not found or v_qty > v_product.stock then
      raise exception 'Produit indisponible ou stock insuffisant'; end if;
+   update public.products set stock=stock-v_qty where id=v_product_id;
    v_seen := array_append(v_seen, v_product_id);
    v_total := v_total + v_qty * v_product.price;
  end loop;
@@ -173,3 +174,16 @@ using (bucket_id='product-images' and public.is_shop_admin());
 -- insert into public.admin_users(user_id)
 -- select id from auth.users where email = 'VOTRE_EMAIL_ADMIN' on conflict do nothing;
 -- NE PAS ajouter de mot de passe ou de clé service_role au dépôt GitHub.
+
+-- Restore reserved stock exactly once on cancellation.
+create or replace function public.restore_cancelled_order_stock()
+returns trigger language plpgsql set search_path = '' as $$
+begin
+ if old.status='annulee' and new.status<>'annulee' then raise exception 'Commande annulée: réouverture interdite'; end if;
+ if old.status<>'annulee' and new.status='annulee' then
+  update public.products p set stock=p.stock+i.quantity from public.order_items i where i.order_id=old.id and i.product_id=p.id;
+ end if;
+ return new;
+end; $$;
+drop trigger if exists restore_cancelled_order_stock on public.orders;
+create trigger restore_cancelled_order_stock before update of status on public.orders for each row execute function public.restore_cancelled_order_stock();
