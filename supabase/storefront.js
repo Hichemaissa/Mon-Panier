@@ -45,13 +45,13 @@ function renderCategoryLinks(categories){
  const label=document.createElement("span");label.textContent=c.name;link.append(label);const arrow=document.createElement("span");arrow.className="front-category-arrow";arrow.setAttribute("aria-hidden","true");arrow.textContent="›";link.append(arrow);cards.appendChild(link)}}
 }
 async function loadDynamicCategories(){
- const {data,error}=await db.from("categories").select("name,slug,image_url").eq("is_active",true).order("sort_order").order("name").abortSignal(AbortSignal.timeout(12000));
+ const {data,error}=await db.from("categories").select("id,parent_id,name,slug,image_url").eq("is_active",true).order("sort_order").order("name").abortSignal(AbortSignal.timeout(12000));
  if(error){console.warn("Catégories non activées",error.message);return}
  const categories=(data||[]).filter(c=>c.slug&&c.name);
  categories.forEach(c=>{categoryNames[c.slug]=c.name});
  state.cat=canonicalCategory(state.cat);
  if(state.cat!=="all"&&state.cat!=="espace-revendeur"&&!categories.some(c=>c.slug===state.cat))state.cat="all";
- renderCategoryLinks(categories);
+ window.monPanierCategories=categories; renderCategoryLinks(categories.filter(c=>!c.parent_id));
  return new Set(categories.map(c=>c.slug));
 }
 function alertError(message){toast(message||"Une erreur est survenue.")}
