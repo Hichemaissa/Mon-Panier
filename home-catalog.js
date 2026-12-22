@@ -188,11 +188,7 @@ function renderProducts(){
 
  document.getElementById("parts-search")?.remove();
  const q=state.query.trim().toLowerCase();
- const partsView=canonicalCategory(state.cat)==="espace-revendeur";
- document.body.classList.toggle("revendeur-view",partsView);
- $("#inStockOnly").closest("label").hidden=partsView;
- $("#sortSelect").hidden=partsView;
- let arr=partsView?[]:allProducts().filter(p=>canonicalCategory(p.category)!=="espace-revendeur"&&(state.cat==="all"||p.category===state.cat||cats.some(c=>c.slug===p.category&&c.parent_id===selected?.id))
+ let arr=allProducts().filter(p=>(state.cat==="all"||p.category===state.cat||cats.some(c=>c.slug===p.category&&c.parent_id===selected?.id))
   &&(!state.favoritesOnly||state.favorites.has(p.id))
   &&(!state.inStockOnly||Number(p.stock)>0)
   &&matchesCatalogQuery(q,[p.name,p.specs,categoryNames[p.category]||p.category].join(" ")));
@@ -207,12 +203,7 @@ function renderProducts(){
   button.classList.toggle("active",current);
   if(current)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");
  });
- if(partsView){
-  $("#resultsHint").textContent="Espace Revendeur";
-  window.MonPanierResellerStore?.render() ?? $("#productsGrid").replaceChildren();
-  updateBadges();
-  return;
- }
+
  if(state.catalogStatus==="loading"||state.catalogStatus==="unavailable"){
   const unavailable=state.catalogStatus==="unavailable";
   $("#resultsHint").textContent=unavailable?"Catalogue temporairement indisponible":"Chargement du catalogue…";
